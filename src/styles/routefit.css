@@ -247,8 +247,7 @@
 @media (max-width: 1180px) {
   .rf-planner { --gutter: 20px; --heading: 22px; --body: 15px; --caption: 13px; }
 }
-/* The installed iOS viewport can end one status bar above the screen edge.
-   Keep the planner, sheet stops and drag controller on the same height. */
+/* Keep the fixed planner inside the PWA viewport, including during resize. */
 @media (max-width: 900px) {
   html:has(.rf-planner), body:has(.rf-planner) {
     background: white;
@@ -259,11 +258,12 @@
     --header: 0px;
     --gutter: clamp(18px, 5.6vw, 42px);
     --heading: 20px;
-    --planner-height: var(--mobile-layout-viewport-height, 100dvh);
+    --planner-height: min(100dvh, var(--mobile-layout-viewport-height, 100dvh));
     --sheet-bottom-inset: env(safe-area-inset-bottom, 0px);
     --peek: min(calc(var(--planner-height) * .48), 430px);
     --sheet: var(--peek);
     height: var(--planner-height);
+    max-height: 100%;
     padding-top: env(safe-area-inset-top, 0px);
     grid-template-columns: 100%;
   }

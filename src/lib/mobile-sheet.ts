@@ -4,12 +4,10 @@ export type MobileSheetState = "collapsed" | "peek" | "expanded";
 export const COLLAPSED_SHEET_HEIGHT = 44;
 export const KEYBOARD_OPEN_THRESHOLD = 120;
 
-// Installed iOS apps can report the screen in portrait coordinates even
-// after a rotation. A smaller multitasking window must keep its own size.
-export function standaloneLayoutHeight(width: number, height: number, screen: { width: number; height: number }) {
-  const screenHeight = width === screen.width ? screen.height : width === screen.height ? screen.width : 0;
-  const missing = screenHeight - height;
-  return missing > 0 && missing < KEYBOARD_OPEN_THRESHOLD ? screenHeight : height;
+// iOS can clip a standalone app above the physical screen edge. Never grow
+// the controls past the smaller of the layout and unzoomed visual viewports.
+export function standaloneLayoutHeight(innerHeight: number, clientHeight: number, visualHeight: number) {
+  return Math.floor(Math.min(innerHeight, clientHeight || innerHeight, visualHeight || innerHeight));
 }
 
 export function getMobileSheetStageHeights(layoutViewportHeight: number, topInset: number, width = 0, bottomInset = 0): Record<MobileSheetState, number> {

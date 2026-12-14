@@ -10,22 +10,23 @@ import {
 describe("mobile sheet layout", () => {
   const stages = getMobileSheetStageHeights(800, 64);
 
-  it("fills the iPhone standalone screen without double-counting its status bar", () => {
-    const screen = { width: 402, height: 874 };
-    const height = standaloneLayoutHeight(402, 812, screen);
-    expect(height).toBe(874);
-    expect(standaloneLayoutHeight(402, 874, screen)).toBe(874);
+  it("keeps the sheet inside the 812px visible area on a 874px iPhone screen", () => {
+    const height = standaloneLayoutHeight(874, 874, 812);
+    expect(height).toBe(812);
+    expect(standaloneLayoutHeight(812, 874, 874)).toBe(812);
+    expect(standaloneLayoutHeight(874, 812, 874)).toBe(812);
+    expect(standaloneLayoutHeight(812, 812, 812)).toBe(812);
     const sheet = getMobileSheetStageHeights(height, 62, 402, 34);
     expect(sheet.collapsed).toBe(78);
-    expect(sheet.peek).toBeCloseTo(419.52);
-    expect(sheet.expanded).toBeCloseTo(724.6);
+    expect(sheet.peek).toBeCloseTo(389.76);
+    expect(sheet.expanded).toBeCloseTo(668.8);
   });
 
   it("respects rotation and does not stretch a partial window to the full screen", () => {
-    expect(standaloneLayoutHeight(874, 402, { width: 402, height: 874 })).toBe(402);
-    expect(standaloneLayoutHeight(874, 402, { width: 874, height: 402 })).toBe(402);
-    expect(standaloneLayoutHeight(600, 800, { width: 820, height: 860 })).toBe(800);
-    expect(standaloneLayoutHeight(820, 600, { width: 820, height: 1180 })).toBe(600);
+    expect(standaloneLayoutHeight(874, 874, 874)).toBe(874);
+    expect(standaloneLayoutHeight(402, 402, 402)).toBe(402);
+    expect(standaloneLayoutHeight(600, 600, 599.8)).toBe(599);
+    expect(standaloneLayoutHeight(600, 0, 0)).toBe(600);
     expect(getMobileSheetStageHeights(402, 0, 874, 21).peek).toBe(154);
   });
 

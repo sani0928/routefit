@@ -325,17 +325,13 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
         return;
       }
 
-      const width = Math.round(visualViewport?.width ?? window.innerWidth);
-      const visibleHeight = Math.round(visualViewport?.height ?? window.innerHeight);
-      // In iOS installed fullscreen mode, visualViewport can exclude the transparent
-      // system-bar area while the layout viewport still occupies the full screen.
-      // Keep the sheet geometry anchored to that full layout viewport. Shrinking the
-      // entire fixed layout with the keyboard makes Safari's own focus scrolling and
-      // the sheet expansion compete, which is most visible in the search field.
-      const measuredHeight = Math.round(Math.max(visibleHeight, window.innerHeight, root.clientHeight));
+      const width = window.innerWidth;
+      const visibleHeight = Math.floor(visualViewport?.height || window.innerHeight);
+      // Pinch zoom pans a smaller viewport over the same layout.
+      const zoomed = (visualViewport?.scale ?? 1) > 1;
       const layoutViewportHeight = standalone
-        ? standaloneLayoutHeight(window.innerWidth, measuredHeight, window.screen)
-        : measuredHeight;
+        ? standaloneLayoutHeight(window.innerHeight, root.clientHeight, zoomed ? window.innerHeight : visibleHeight)
+        : Math.max(visibleHeight, window.innerHeight, root.clientHeight);
       const viewportChanged = stableViewportRef.current.width !== width;
 
       // A shorter window at the same width is also a real resize. Only retain
@@ -357,6 +353,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     };
 
     syncVisibleViewport();
+    window.addEventListener("pageshow", syncVisibleViewport);
     visualViewport?.addEventListener("resize", syncVisibleViewport);
     visualViewport?.addEventListener("scroll", syncVisibleViewport);
     window.addEventListener("resize", syncVisibleViewport);
@@ -366,6 +363,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     else legacyMediaQuery.addListener(syncVisibleViewport);
 
     return () => {
+      window.removeEventListener("pageshow", syncVisibleViewport);
       visualViewport?.removeEventListener("resize", syncVisibleViewport);
       visualViewport?.removeEventListener("scroll", syncVisibleViewport);
       window.removeEventListener("resize", syncVisibleViewport);
