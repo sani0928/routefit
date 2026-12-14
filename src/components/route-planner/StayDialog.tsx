@@ -12,21 +12,27 @@ export function StayDialog({ place, arrival, onApply, onClose }: {
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const original = place.stayDurationMinutes ?? 0;
   const [value, setValue] = useState(String(original));
   const minutes = parseStay(value);
   useLayoutEffect(() => {
     const node = dialog.current!;
-    // Set the native focus target before showModal: at 0 minutes the first
-    // button is disabled and focusing the next control opens the iOS keyboard.
-    heading.current!.autofocus = true;
+    const controls = form.current!;
     const viewport = window.visualViewport;
     const syncTop = () => node.style.setProperty("--stay-viewport-top", `${viewport?.offsetTop ?? 0}px`);
     syncTop();
+    // Some browsers still focus the first control despite dialog autofocus.
+    // At zero minutes that would open the keyboard, so skip controls only during showModal.
+    node.autofocus = true;
+    controls.inert = true;
+    try {
+      node.showModal();
+    } finally {
+      controls.inert = false;
+    }
     viewport?.addEventListener("resize", syncTop);
     viewport?.addEventListener("scroll", syncTop);
-    node.showModal();
     return () => {
       viewport?.removeEventListener("resize", syncTop);
       viewport?.removeEventListener("scroll", syncTop);
@@ -36,8 +42,8 @@ export function StayDialog({ place, arrival, onApply, onClose }: {
 
   return <dialog ref={dialog} className="rf-dialog rf-stay" aria-labelledby="stay-heading"
     onCancel={onClose} onClick={event => { if (event.target === dialog.current) onClose(); }}>
-    <form onSubmit={event => { event.preventDefault(); if (minutes !== null) onApply(minutes); }}>
-      <h2 id="stay-heading" ref={heading} tabIndex={-1}>체류 시간</h2>
+    <form ref={form} onSubmit={event => { event.preventDefault(); if (minutes !== null) onApply(minutes); }}>
+      <h2 id="stay-heading">체류 시간</h2>
       <p>{place.name}</p>
       <div className="rf-stepper">
         <button type="button" aria-label="5분 줄이기" disabled={!minutes}

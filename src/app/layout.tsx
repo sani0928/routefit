@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/icons/apple-touch-icon.png?v=1", sizes: "180x180", type: "image/png" }],
   },
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "RouteFit" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "RouteFit" },
   formatDetection: { telephone: false },
   other: { "mobile-web-app-capable": "yes" },
 };

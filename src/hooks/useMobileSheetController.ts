@@ -7,6 +7,7 @@ import {
   clampMobileSheetHeight,
   getMobileSheetStageHeights,
   getNearestMobileSheetState,
+  hasStandaloneBottomGap,
   standaloneLayoutHeight,
   stepMobileSheetState,
   type MobileSheetState,
@@ -314,10 +315,12 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     const root = document.documentElement;
     const visualViewport = window.visualViewport;
     const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
-      || (isIosTouchDevice() && window.matchMedia("(display-mode: standalone)").matches);
+      || (isIosTouchDevice() && window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
+    const planner = standalone ? document.querySelector<HTMLElement>(".rf-planner") : null;
 
     const syncVisibleViewport = () => {
       if (!mediaQuery.matches) {
+        planner?.removeAttribute("data-bottom-gap");
         root.style.removeProperty("--mobile-visual-viewport-height");
         root.style.removeProperty("--mobile-layout-viewport-height");
         root.removeAttribute("data-mobile-keyboard-open");
@@ -342,6 +345,10 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       }
 
       const layoutHeight = stableViewportRef.current.height || layoutViewportHeight;
+      if (planner && !zoomed) {
+        const top = Number.parseFloat(getComputedStyle(planner).paddingTop);
+        planner.toggleAttribute("data-bottom-gap", hasStandaloneBottomGap(width, layoutHeight, window.screen, top));
+      }
       const keyboardHeight = Math.max(0, layoutHeight - visibleHeight);
       // A modal owns its own scrolling. Don't collapse the map underneath it.
       const keyboardOpen = editing && !document.activeElement?.closest("dialog")
@@ -363,6 +370,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     else legacyMediaQuery.addListener(syncVisibleViewport);
 
     return () => {
+      planner?.removeAttribute("data-bottom-gap");
       window.removeEventListener("pageshow", syncVisibleViewport);
       visualViewport?.removeEventListener("resize", syncVisibleViewport);
       visualViewport?.removeEventListener("scroll", syncVisibleViewport);

@@ -7,7 +7,17 @@ export const KEYBOARD_OPEN_THRESHOLD = 120;
 // iOS can clip a standalone app above the physical screen edge. Never grow
 // the controls past the smaller of the layout and unzoomed visual viewports.
 export function standaloneLayoutHeight(innerHeight: number, clientHeight: number, visualHeight: number) {
+  // After WebKit expands the app, clientHeight alone can retain the launch
+  // height. Accept the new size only when both live measurements agree.
+  if (innerHeight > 0 && innerHeight === visualHeight) return innerHeight;
   return Math.floor(Math.min(innerHeight, clientHeight || innerHeight, visualHeight || innerHeight));
+}
+
+// Older Home Screen installs can retain the translucent status bar. WebKit
+// then reserves its height below the page as well (WebKit bug 313800).
+export function hasStandaloneBottomGap(width: number, height: number, screen: { width: number; height: number }, top: number) {
+  return top > 0 && width === screen.width && width < height
+    && Math.abs(screen.height - height - top) <= 1;
 }
 
 export function getMobileSheetStageHeights(layoutViewportHeight: number, topInset: number, width = 0, bottomInset = 0): Record<MobileSheetState, number> {

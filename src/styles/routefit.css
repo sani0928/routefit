@@ -247,6 +247,11 @@
 @media (max-width: 1180px) {
   .rf-planner { --gutter: 20px; --heading: 22px; --body: 15px; --caption: 13px; }
 }
+/* Let the installed app request the full page at launch. Keep the fixed
+   controls constrained to the viewport WebKit actually exposes. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html:has(.rf-planner), body:has(.rf-planner) { height: 100vh; }
+}
 /* Keep the fixed planner inside the PWA viewport, including during resize. */
 @media (max-width: 900px) {
   html:has(.rf-planner), body:has(.rf-planner) {
@@ -291,6 +296,7 @@
   .rf-expanded {
     --sheet: max(var(--peek), calc(var(--planner-height) - env(safe-area-inset-top, 0px) - clamp(72px, var(--planner-height) * .1, 96px)));
   }
+  .rf-planner[data-bottom-gap] { --sheet-bottom-inset: 0px; }
   .rf-collapsed { --sheet: calc(var(--target) + var(--sheet-bottom-inset)); }
   .rf-sheet {
     grid-area: 2 / 1; align-self: end; height: var(--mobile-sheet-drag-height, var(--sheet));
@@ -314,13 +320,13 @@
   .rf-peek .rf-itinerary { display: none; }
   .rf-peek .rf-endpoints { width: 100%; justify-content: flex-start; display: flex; gap: 10px; padding: 0; margin-top: 9px; color: var(--navy); }
   .rf-endpoints span:not(.rf-badge) { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  .rf-actions { padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+  .rf-actions { padding-block: 12px max(12px, var(--sheet-bottom-inset, env(safe-area-inset-bottom))); }
   .rf-overview { padding: 14px 18px; }
   .rf-empty { padding: 18px 0; gap: 7px; }
   .rf-empty > svg { width: 92px; height: 30px; }
   .rf-empty h2 { font-size: 17px; }
   .rf-options { padding-block: 0 12px; }
-  .rf-peek .rf-result.rf-focused { padding-bottom: env(safe-area-inset-bottom); }
+  .rf-peek .rf-result.rf-focused { padding-bottom: var(--sheet-bottom-inset); }
   .rf-times { padding-block: 8px; }
   [data-mobile-keyboard-open] .rf-planner { height: var(--mobile-visual-viewport-height); }
   [data-mobile-keyboard-open] .rf-sheet { height: 100%; }
@@ -432,6 +438,7 @@
   margin: auto; padding: 0; color: var(--navy); background: white; border-radius: 22px; box-shadow: 0 24px 60px #12213b33;
 }
 .rf-dialog::backdrop { background: #11234066; }
+.rf-planner .rf-dialog.rf-stay:focus { outline: none; }
 .rf-dialog form { padding: clamp(18px, 6vw, 26px); }
 .rf-dialog h2 { font-size: 20px; }
 .rf-dialog p { margin: 6px 0 24px; color: var(--secondary); max-height: 4.5em; overflow: auto; }
