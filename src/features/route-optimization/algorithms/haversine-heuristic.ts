@@ -62,8 +62,7 @@ function improveWithTwoOpt(start: Place, initialWaypoints: Place[], end: Place |
 }
 
 /**
- * Builds a no-API route order from geographic distance. Directions are fetched
- * afterwards only for the consecutive legs in this resulting order.
+ * Builds the initial route order from geographic distance without Directions requests.
  */
 export function optimizeHaversineRoute(input: RouteOptimizationInput): RouteOptimizationResult {
   const fixed = fixedPositions(input.fixedVisitOrders ?? []);

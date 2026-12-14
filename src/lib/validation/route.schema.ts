@@ -27,6 +27,7 @@ export const optimizeSchema = z.object({
 }).superRefine((input, ctx) => {
   if (input.returnToStart && input.destination) ctx.addIssue({ code: "custom", message: "출발지 복귀 시 별도 도착지를 지정할 수 없습니다.", path: ["destination"] });
   const all = [input.start, ...input.waypoints, ...(input.destination ? [input.destination] : [])];
+  if (all.length > 15) ctx.addIssue({ code: "custom", message: "방문 장소는 최대 15곳까지 추가할 수 있습니다.", path: ["waypoints"] });
   const ids = new Set<string>();
   const coords = new Set<string>();
   for (const place of all) {

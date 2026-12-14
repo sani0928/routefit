@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiError, AppError } from "@/lib/errors";
 import { optimizeSchema } from "@/lib/validation/route.schema";
 import { optimizeHaversineRoute } from "@/features/route-optimization/algorithms/haversine-heuristic";
-import { drivingRoute } from "@/lib/naver-maps/directions";
+import { refineRoadTimeRoute } from "@/features/route-optimization/algorithms/road-time-refinement";
+import { drivingRoute, type DirectionsRequestSource } from "@/lib/naver-maps/directions";
 import { recordDirectionsUsage } from "@/lib/admin/repository";
 import { getSessionUser } from "@/lib/member/api";
 import type { Place, RouteSegment } from "@/features/route-optimization/types/route.types";
@@ -24,21 +25,29 @@ export async function POST(request: NextRequest) {
     const destination: Place | null = input.destination ? { ...input.destination, type: "DESTINATION" } : null;
     const nodes = [start, ...waypoints, ...(destination ? [destination] : [])];
     debugNodeCount = nodes.length;
-    const getRoute = (from: Place, to: Place) => drivingRoute(from, to, (source) => {
+    const countRequest = (source: DirectionsRequestSource) => {
       if (source === "external") directionsExternalRequests += 1;
       else directionsCacheHits += 1;
-    });
+    };
     const optimized = optimizeHaversineRoute({ start, waypoints, destination, returnToStart: input.returnToStart, fixedVisitOrders: input.fixedVisitOrders });
     const byId = new Map(nodes.map((place) => [place.id, place]));
-    const segments: RouteSegment[] = [];
-    for (let i = 0; i < optimized.orderedPlaceIds.length - 1; i += 1) {
-      const fromId = optimized.orderedPlaceIds[i]; const toId = optimized.orderedPlaceIds[i + 1];
-      if (fromId === toId) continue;
-      const from = byId.get(fromId); const to = byId.get(toId);
-      if (!from || !to) throw new AppError("장소 정보를 찾을 수 없습니다.", 422, "INVALID_ROUTE");
-      segments.push(await getRoute(from, to));
+    const initialPlaces = optimized.orderedPlaceIds.map((id) => {
+      const place = byId.get(id);
+      if (!place) throw new AppError("장소 정보를 찾을 수 없습니다.", 422, "INVALID_ROUTE");
+      return place;
+    });
+    const initialSegments: RouteSegment[] = [];
+    for (let i = 1; i < initialPlaces.length; i += 1) {
+      const from = initialPlaces[i - 1];
+      const to = initialPlaces[i];
+      if (from.id !== to.id) initialSegments.push(await drivingRoute(from, to, countRequest));
     }
-    const orderedPlaces = optimized.orderedPlaceIds.map((id) => byId.get(id)).filter((place): place is Place => Boolean(place));
+    const { orderedPlaces, segments } = await refineRoadTimeRoute({
+      orderedPlaces: initialPlaces,
+      segments: initialSegments,
+    }, input.fixedVisitOrders, (from, to, signal, checkDeadline) => drivingRoute(from, to, countRequest, {
+      signal, checkDeadline, requireShareable: true,
+    }));
     const visitPlaces = orderedPlaces.slice(1, -1);
     const totalStayDurationMinutes = visitPlaces.reduce((sum, place) => sum + (place.stayDurationMinutes ?? 0), 0);
     return NextResponse.json({
@@ -73,7 +82,7 @@ export async function POST(request: NextRequest) {
       }
     }
     console.info("[RouteFit] Directions API requests", {
-      strategy: "haversine-single",
+      strategy: "haversine-road-time",
       nodeCount: debugNodeCount,
       requests: directionsExternalRequests,
       cacheHits: directionsCacheHits,

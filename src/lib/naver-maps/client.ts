@@ -9,12 +9,14 @@ function credentials(): HeadersInit {
   return { "Accept": "application/json", "x-ncp-apigw-api-key-id": id, "x-ncp-apigw-api-key": secret };
 }
 
-export async function naverFetch(path: string): Promise<unknown> {
+export async function naverFetch(path: string, signal?: AbortSignal): Promise<unknown> {
   let response: Response;
+  const timeout = AbortSignal.timeout(12_000);
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       headers: credentials(),
-      signal: AbortSignal.timeout(12_000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      redirect: signal ? "error" : "follow",
       cache: "no-store",
     });
   } catch (error) {
