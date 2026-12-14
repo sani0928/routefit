@@ -1,61 +1,111 @@
 "use client";
 
-import { Check, MapPinned, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Plus } from "lucide-react";
+import { useRef, useState } from "react";
 import type { MemberPlaceList } from "@/features/member/types";
 import type { Place } from "@/features/route-optimization/types/route.types";
 import { getPlaceCategoryColor, PlaceCategoryIcon } from "@/components/route-planner/PlaceCategoryIcon";
+import { ListEditor, ListMark, MemberDialog } from "./SavedPlaceUI";
 
 type SavePlaceDialogProps = {
   place: (Omit<Place, "id" | "type"> & { providerId: string; categoryGroupCode?: string }) | null;
   lists: MemberPlaceList[];
   initialSelectedListIds: string[];
   onSave: (selectedListIds: string[], initialSelectedListIds: string[]) => void;
+  onCreateList?: (name: string, color: string) => Promise<string | undefined>;
   onClose: () => void;
 };
 
-export function SavePlaceDialog({ place, lists, initialSelectedListIds, onSave, onClose }: SavePlaceDialogProps) {
-  const [selectedListIds, setSelectedListIds] = useState<string[]>([]);
-  const initialSelectionKey = initialSelectedListIds.join(",");
+export function SavePlaceDialog(props: SavePlaceDialogProps) {
+  return props.place ? <SaveSelection key={props.place.providerId} {...props} place={props.place} /> : null;
+}
 
-  useEffect(() => {
-    setSelectedListIds(initialSelectedListIds);
-  }, [place]);
+function SaveSelection({ place, lists, initialSelectedListIds, onCreateList, onSave, onClose }:
+  SavePlaceDialogProps & { place: NonNullable<SavePlaceDialogProps["place"]> }) {
+  // Apply only explicit choices over membership that can arrive after opening.
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const initial = new Set(initialSelectedListIds);
+  const selected = lists.filter(list => choices[list.id] ?? initial.has(list.id)).map(list => list.id);
+  const hasChanges = selected.length !== initial.size || selected.some(id => !initial.has(id));
 
-  useEffect(() => {
-    if (!place || initialSelectedListIds.length === 0) return;
-    setSelectedListIds((current) => [...new Set([...current, ...initialSelectedListIds])]);
-  }, [initialSelectionKey, place]);
+  function closeEditor() {
+    setEditing(false);
+    setFailed(false);
+    requestAnimationFrame(() => createButton.current?.focus());
+  }
 
-  if (!place) return null;
-  const address = place.address || `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`;
-  const toggleList = (listId: string) => setSelectedListIds((current) => current.includes(listId) ? current.filter((id) => id !== listId) : [...current, listId]);
-  const hasChanges = selectedListIds.length !== initialSelectedListIds.length || selectedListIds.some((listId) => !initialSelectedListIds.includes(listId));
+  async function create(name: string, color: string) {
+    if (!onCreateList || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const id = await onCreateList(name, color);
+      if (!id) { setFailed(true); return; }
+      setChoices(current => ({ ...current, [id]: true }));
+      closeEditor();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  return <div className="save-place-backdrop" role="presentation" onMouseDown={onClose}>
-    <section className="save-place-dialog" role="dialog" aria-modal="true" aria-labelledby="save-place-title" onMouseDown={(event) => event.stopPropagation()}>
-      <header className="save-place-header">
-        <div className="save-place-copy">
-          <p style={{ color: getPlaceCategoryColor(place.categoryGroupCode) }}>장소 리스트에 저장</p>
-          <div className="save-place-target">
-            <span className="save-place-emblem save-place-category-emblem" style={{ backgroundColor: getPlaceCategoryColor(place.categoryGroupCode) }} aria-hidden="true"><PlaceCategoryIcon code={place.categoryGroupCode} size={21} color="#fff" /></span>
-            <div><strong id="save-place-title">{place.name}</strong><small>{address}</small></div>
+  return (
+    <MemberDialog title={editing ? "새 리스트" : "장소 저장"} onClose={editing ? closeEditor : onClose} busy={busy}>
+      {editing ? (
+        <>
+          {failed && <div role="alert" className="library-error">리스트를 만들지 못했어요. 다시 시도해 주세요.</div>}
+          <ListEditor embedded busy={busy} onCancel={closeEditor} onSubmit={create} />
+        </>
+      ) : (
+        <>
+          <div className="library-dialog-body">
+            <div className="library-target">
+              <PlaceCategoryIcon code={place.categoryGroupCode} size={25} color={getPlaceCategoryColor(place.categoryGroupCode)} />
+              <div className="library-copy">
+                <strong>{place.name}</strong>
+                <span>{place.address || `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`}</span>
+              </div>
+            </div>
+            <div className="library-options-bar">
+              <span aria-live="polite">{selected.length ? `${selected.length}개 선택` : "저장할 리스트"}</span>
+              {onCreateList && <button ref={createButton} type="button" className="library-new" onClick={() => setEditing(true)}><Plus size={17} />새 리스트</button>}
+            </div>
+            {lists.length ? (
+              <div role="group" aria-label="저장할 장소 리스트">
+                {lists.map(list => {
+                  const checked = selected.includes(list.id);
+                  return (
+                    <button type="button" key={list.id} className="library-option" role="checkbox" aria-checked={checked}
+                      onClick={() => setChoices(current => ({ ...current, [list.id]: !checked }))}>
+                      <ListMark color={list.color} />
+                      <strong>{list.name}</strong>
+                      <span className="library-count">{list.placeCount}곳</span>
+                      <span className="library-check" aria-hidden="true">{checked && <Check size={16} strokeWidth={3} />}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="library-empty">
+                <ListMark color="var(--routefit-sky)" />
+                <strong>아직 리스트가 없어요</strong>
+                <span>{onCreateList ? "새 리스트를 만들어 이 장소를 저장하세요." : "저장한 장소에서 리스트를 먼저 만들어 주세요."}</span>
+              </div>
+            )}
           </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label="닫기"><X size={19} /></button>
-      </header>
-      <div className="save-list-heading"><span>저장할 리스트</span><small>{selectedListIds.length}개 선택됨</small></div>
-      {lists.length > 0 ? <div className="save-list-options" role="group" aria-label="저장할 장소 리스트">
-        {lists.map((list) => {
-          const selected = selectedListIds.includes(list.id);
-          return <button type="button" key={list.id} className={selected ? "selected" : ""} role="checkbox" aria-checked={selected} onClick={() => toggleList(list.id)}>
-            <span className="save-list-emblem" style={{ backgroundColor: list.color }} aria-hidden="true"><MapPinned size={17} /></span>
-            <span className="save-list-copy"><strong>{list.name}</strong><small>{list.placeCount}곳 저장됨</small></span>
-            <span className="save-list-check" aria-hidden="true">{selected && <Check size={17} />}</span>
-          </button>;
-        })}
-      </div> : <div className="save-list-empty"><MapPinned size={18} aria-hidden="true" /><p>저장할 장소 리스트가 없습니다.<small>장소 리스트 탭에서 새 리스트를 만들어 주세요.</small></p></div>}
-      <footer className="save-place-footer"><button type="button" disabled={!hasChanges} onClick={() => onSave(selectedListIds, initialSelectedListIds)}>저장</button></footer>
-    </section>
-  </div>;
+          {lists.length > 0 && <footer className="library-footer">
+            <button type="button" className="library-primary" disabled={!hasChanges}
+              onClick={() => onSave(selected, initialSelectedListIds)}>
+              {selected.length || !initial.size ? "저장" : "모든 리스트에서 삭제"}
+            </button>
+          </footer>}
+        </>
+      )}
+    </MemberDialog>
+  );
 }

@@ -24,7 +24,7 @@ export function StayDialog({ place, arrival, onApply, onClose }: {
   return <dialog ref={dialog} className="rf-dialog" aria-labelledby="stay-heading"
     onCancel={onClose} onClick={event => { if (event.target === dialog.current) onClose(); }}>
     <form onSubmit={event => { event.preventDefault(); if (minutes !== null) onApply(minutes); }}>
-      <h2 id="stay-heading">체류 시간 변경</h2>
+      <h2 id="stay-heading">체류 시간</h2>
       <p>{place.name}</p>
       <div className="rf-stepper">
         <button type="button" aria-label="5분 줄이기" disabled={!minutes}
@@ -39,7 +39,7 @@ export function StayDialog({ place, arrival, onApply, onClose }: {
         <button type="button" key={n} aria-pressed={minutes === n} onClick={() => setValue(String(n))}>{n}분</button>)}</div>
       <div className="rf-preview" aria-live="polite">
         {minutes === null ? "0~1440 사이의 정수를 입력해 주세요." : arrival !== undefined
-          ? <>최종 도착 예상 <b>{clockTime(arrival)} <ArrowRight size={16} /> {clockTime(arrival + minutes - original)}</b></>
+          ? <>도착 예정 <b>{minutes !== original && <><span>{clockTime(arrival)}</span> <ArrowRight size={16} /></>} {clockTime(arrival + minutes - original)}</b></>
           : "0분부터 1,440분까지 입력할 수 있어요."}
       </div>
       <div className="rf-actions">

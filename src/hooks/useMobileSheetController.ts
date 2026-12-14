@@ -450,7 +450,11 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
 
     const distance = clientY - drag.startY;
     const horizontalDistance = clientX - drag.startX;
-    if (!drag.claimed && Math.abs(horizontalDistance) > Math.abs(distance)) return false;
+    if (!drag.claimed && Math.abs(horizontalDistance) > Math.abs(distance)) {
+      // Once a side swipe starts, its trailing vertical motion cannot grab the sheet.
+      if (!drag.fromHandle && Math.abs(horizontalDistance) >= DRAG_CLAIM_DISTANCE) dragRef.current = null;
+      return false;
+    }
     if (!drag.claimed && Math.abs(distance) >= DRAG_CLAIM_DISTANCE) {
       const direction = distance < 0 ? "up" : "down";
       if (!canClaimDrag(drag, direction)) return false;
@@ -571,6 +575,9 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     if (!drag || drag.inputSource !== "touch") return;
     const touch = Array.from(event.changedTouches).find((item) => item.identifier === drag.pointerId);
     if (!touch) return;
+    // 손잡이는 touchend에서 직접 처리한다. 시트 이동 후 같은 좌표의 다른 버튼에
+    // 브라우저가 합성 클릭을 보내지 않도록 이 터치의 기본 동작만 취소한다.
+    if (drag.fromHandle && event.cancelable) event.preventDefault();
     endDrag(touch.clientY, touch.identifier, "touch");
   }, [endDrag]);
 

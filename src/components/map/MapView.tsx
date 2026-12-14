@@ -7,6 +7,7 @@ import type { SavedPlace } from "@/features/member/types";
 import type { PlaceSearchResult } from "@/features/place-search/types";
 import { fitMargins, needsFit, observeMapGestures, routeCamera, type ViewportFit } from "@/lib/naver-maps/viewport";
 import { SHEET_QUERY } from "@/lib/mobile-sheet";
+import { routeColor } from "@/lib/route-colors";
 
 
 type MapPlace = Omit<Place, "id" | "type">;
@@ -605,7 +606,7 @@ export function MapView({ onReadyChange, onEditStay, places, segments, returnToS
     if (!listPlaces && !isSearchResults) segments.forEach((segment, index) => {
       if (segment.path.length < 2) return;
       const path = segment.path.map(([longitude, latitude]) => new window.naver.maps.LatLng(latitude, longitude));
-      const color = "#2563EB";
+      const color = routeColor(index);
       const isHighlighted = highlightedSegmentIndex === index;
       const isDimmed = highlightedSegmentIndex !== null && !isHighlighted;
       const selectSegment = () => segmentSelectRef.current?.(index);

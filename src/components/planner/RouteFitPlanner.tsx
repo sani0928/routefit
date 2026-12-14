@@ -12,6 +12,7 @@ import { SearchResultsSheet } from "@/components/route-planner/SearchResultsShee
 import { PlaceList } from "@/components/route-planner/PlaceList";
 import { StayDialog } from "@/components/route-planner/StayDialog";
 import { SHEET_QUERY } from "@/lib/mobile-sheet";
+import { changePlaceLists } from "@/lib/member/change-place-lists";
 import { canStay, roadKey, routeSchedule, syncStays } from "@/lib/route-schedule";
 import { CalculationStatus, RouteSummary } from "@/components/route-planner/RouteSummary";
 import type { MemberPlaceList, MemberState, SavedPlace } from "@/features/member/types";
@@ -147,6 +148,7 @@ export function RouteFitPlanner() {
     sheetGestureHandlers,
     handlePointerHandlers,
   } = useMobileSheetController();
+  const returnExpanded = useRef(false);
 
   const start = places[0];
   const currentLocation = places.find((place) => place.isCurrentLocation) ?? null;
@@ -410,12 +412,13 @@ export function RouteFitPlanner() {
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [aria-modal=true]")) return;
-      if (window.matchMedia(SHEET_QUERY).matches) closeMobileSheet();
+      if (selectedSegmentIndex !== null) selectSegment(null);
+      else if (window.matchMedia(SHEET_QUERY).matches) closeMobileSheet();
       else if (listManagerOpen) closeListManager();
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [listManagerOpen]);
+  }, [listManagerOpen, selectedSegmentIndex]);
   const mapPlaces = useMemo(() => {
     if (!result || !showResult) return places;
     const ordered = result.orderedPlaces;
@@ -770,19 +773,28 @@ export function RouteFitPlanner() {
     setSaveTarget({ ...place, savedListIds: savedListIdsByProviderId[place.providerId] ?? place.savedListIds });
   }
 
-  async function createList(name: string, color: string) {
+  async function createList(name: string, color: string, openAfterCreate = true): Promise<string | undefined> {
     const optimisticId = `optimistic-${newId()}`;
     const now = new Date().toISOString();
     const optimisticList: MemberPlaceList = { id: optimisticId, name, color: color as MemberPlaceList["color"], createdAt: now, updatedAt: now, placeCount: 0 };
-    setMember((current) => ({ ...current, placeLists: [optimisticList, ...current.placeLists] }));
-    const response = await fetch("/api/place-lists", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, color }) });
-    const body = await response.json() as { list?: MemberPlaceList; error?: { message?: string } };
-    if (!response.ok || !body.list) {
-      setMember((current) => ({ ...current, placeLists: current.placeLists.filter((list) => list.id !== optimisticId) }));
-      return notify.error(body.error?.message || "장소 리스트를 만들지 못했습니다.");
+    if (openAfterCreate) setMember(current => ({ ...current, placeLists: [optimisticList, ...current.placeLists] }));
+    try {
+      const response = await fetch("/api/place-lists", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, color }) });
+      const { list, error } = await response.json() as { list?: MemberPlaceList; error?: { message?: string } };
+      if (response.ok && list) {
+        setMember(current => ({
+          ...current, placeLists: openAfterCreate
+            ? current.placeLists.map(item => item.id === optimisticId ? list : item)
+            : [list, ...current.placeLists],
+        }));
+        if (openAfterCreate) setSelectedListId(list.id);
+        return list.id;
+      }
+      notify.error(error?.message || "장소 리스트를 만들지 못했습니다.");
+    } catch {
+      notify.error("장소 리스트를 만들지 못했습니다.");
     }
-    setMember((current) => ({ ...current, placeLists: current.placeLists.map((list) => list.id === optimisticId ? body.list! : list) }));
-    setSelectedListId(body.list.id);
+    if (openAfterCreate) setMember(current => ({ ...current, placeLists: current.placeLists.filter(item => item.id !== optimisticId) }));
   }
 
   async function updateList(id: string, name: string, color: string) {
@@ -841,7 +853,7 @@ export function RouteFitPlanner() {
     if (listIdsToCreate.length === 0 && listIdsToRemove.length === 0) return;
     setSaveTarget(null);
 
-    const createOutcomes = await Promise.all(listIdsToCreate.map(async (listId) => {
+    const changes = await changePlaceLists(listIdsToCreate, listIdsToRemove, async (listId) => {
       const optimisticId = `optimistic-${newId()}`;
       const cacheWasLoaded = Object.prototype.hasOwnProperty.call(savedPlacesByListId, listId);
       const optimisticPlace: SavedPlace = { id: optimisticId, placeListId: listId, name: target.name, address: target.address, latitude: target.latitude, longitude: target.longitude, providerId: target.providerId, createdAt: new Date().toISOString() };
@@ -850,9 +862,15 @@ export function RouteFitPlanner() {
       try {
         const response = await fetch(`/api/place-lists/${listId}/places`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(target) });
         const body = await response.json() as { saved?: { id: string; created: boolean }; error?: { message?: string } };
-        if (!response.ok || !body.saved) throw new Error(body.error?.message || "장소를 저장하지 못했습니다.");
+        if (!response.ok || !body.saved?.id || typeof body.saved.created !== "boolean") {
+          throw new Error(body.error?.message || "장소를 저장하지 못했습니다.");
+        }
         if (!body.saved.created) {
-          if (cacheWasLoaded) updateCachedPlaces(listId, (current) => current.filter((place) => place.id !== optimisticId));
+          if (cacheWasLoaded) updateCachedPlaces(listId, current => {
+            const rest = current.filter(place => place.id !== optimisticId);
+            return rest.some(place => place.providerId === target.providerId)
+              ? rest : [...rest, { ...optimisticPlace, id: body.saved!.id }];
+          });
           updateListCount(listId, -1);
           return "duplicate";
         }
@@ -861,13 +879,11 @@ export function RouteFitPlanner() {
       } catch (error) {
         if (cacheWasLoaded) updateCachedPlaces(listId, (current) => current.filter((place) => place.id !== optimisticId));
         updateListCount(listId, -1);
-        return error instanceof Error ? error.message : "장소를 저장하지 못했습니다.";
+        return { error: error instanceof Error ? error.message : "장소를 저장하지 못했습니다." };
       }
-    }));
-
-    const removeOutcomes = await Promise.all(listIdsToRemove.map(async (listId) => {
+    }, async (listId) => {
       const savedPlace = (savedPlacesByListId[listId] ?? []).find((place) => place.providerId === target.providerId);
-      if (!savedPlace) return "저장한 장소를 찾지 못했습니다.";
+      if (!savedPlace) return { error: "저장한 장소를 찾지 못했습니다." };
       updateCachedPlaces(listId, (current) => current.filter((place) => place.id !== savedPlace.id));
       updateListCount(listId, -1);
       try {
@@ -877,30 +893,27 @@ export function RouteFitPlanner() {
       } catch (error) {
         updateCachedPlaces(listId, (current) => [...current, savedPlace]);
         updateListCount(listId, 1);
-        return error instanceof Error ? error.message : "저장한 장소를 삭제하지 못했습니다.";
+        return { error: error instanceof Error ? error.message : "저장한 장소를 삭제하지 못했습니다." };
       }
-    }));
+    });
 
-    const outcomes = [...createOutcomes, ...removeOutcomes];
-    const createdCount = outcomes.filter((outcome) => outcome === "created").length;
-    const removedCount = outcomes.filter((outcome) => outcome === "removed").length;
-    const duplicateCount = outcomes.filter((outcome) => outcome === "duplicate").length;
-    const failure = outcomes.find((outcome) => outcome !== "created" && outcome !== "removed" && outcome !== "duplicate");
+    const { createdCount, added, removed, error } = changes;
+    const removedCount = removed.length;
     const completedActions = [createdCount > 0 && `${createdCount}개 장소 리스트에 저장`, removedCount > 0 && `${removedCount}개 장소 리스트에서 제거`].filter(Boolean).join("하고 ");
-    const confirmedCreatedListIds = listIdsToCreate.filter((_, index) => createOutcomes[index] === "created" || createOutcomes[index] === "duplicate");
-    const confirmedRemovedListIds = listIdsToRemove.filter((_, index) => removeOutcomes[index] === "removed");
-    if (confirmedCreatedListIds.length > 0 || confirmedRemovedListIds.length > 0) {
-      const existingIds = savedListIdsByProviderId[target.providerId] ?? target.savedListIds ?? initiallySelectedListIds;
-      const nextIds = new Set(existingIds);
-      confirmedCreatedListIds.forEach((listId) => nextIds.add(listId));
-      confirmedRemovedListIds.forEach((listId) => nextIds.delete(listId));
+    if (added.length || removedCount) {
+      const nextIds = new Set([...initiallySelectedListIds, ...added]);
+      removed.forEach((listId) => nextIds.delete(listId));
       const nextSavedListIds = member.placeLists.filter((list) => nextIds.has(list.id)).map((list) => list.id);
       setSavedListIdsByProviderId((current) => ({ ...current, [target.providerId]: nextSavedListIds }));
       setPlaces((current) => current.map((place) => place.providerId === target.providerId ? { ...place, savedListIds: nextSavedListIds } : place));
     }
-    if (failure) return notify.error(completedActions ? `${completedActions}했지만 일부는 반영하지 못했습니다.` : failure);
+    if (changes.keptOriginals) {
+      const saved = createdCount ? `${createdCount}개 리스트에 저장했습니다. ` : "";
+      return notify.error(`${saved}${changes.failedCount}개 리스트에 저장하지 못해 기존 리스트에 남겨뒀습니다.`);
+    }
+    if (error) return notify.error(completedActions ? `${completedActions}했지만 일부는 반영하지 못했습니다.` : error);
     if (completedActions) return notify.success(`${completedActions}했습니다.`);
-    if (duplicateCount > 0) notify.info("선택한 장소 리스트에 이미 저장되어 있습니다.");
+    if (added.length) notify.info("선택한 장소 리스트에 이미 저장되어 있습니다.");
   }
   function addSavedPlaceToRoute(place: SavedPlace): AddPlaceResult {
     const addResult = addPlace({ ...place, savedListIds: [place.placeListId] });
@@ -1059,7 +1072,12 @@ export function RouteFitPlanner() {
     setFocusedRoutePlace(null);
     setHoveredSegmentIndex(null);
     setSelectedSegmentIndex(index);
-    if (index !== null) setMobileSheetState("peek");
+    if (index !== null) {
+      if (selectedSegmentIndex === null) returnExpanded.current = mobileSheetState === "expanded";
+      setMobileSheetState("peek");
+    } else {
+      setMobileSheetState(returnExpanded.current ? "expanded" : "peek");
+    }
   }
 
   function handleMapSegmentSelect(index: number) {
@@ -1078,8 +1096,8 @@ export function RouteFitPlanner() {
   }
 
   const busy = isRouteCalculationInProgress || isSharingRoute;
-  const title = isRouteCalculationInProgress ? "동선 계산 중" : showResult ? "추천 동선"
-    : listManagerOpen ? "저장한 장소" : searchQuery ? "검색 결과" : result ? "동선 편집" : "동선 만들기";
+  const title = isRouteCalculationInProgress ? null : showResult ? "추천 동선"
+    : listManagerOpen ? "저장한 장소" : searchQuery ? "검색 결과" : result ? "동선 편집" : null;
   const expanded = mobileSheetState === "expanded";
 
   return (
@@ -1095,10 +1113,10 @@ export function RouteFitPlanner() {
         <MemberHeader authConfigured={member.authConfigured} isAdmin={member.isAdmin} onLoginIntroOpen={() => setIsLoginIntroOpen(true)} onSessionChange={loadMember} />
       </header>
       <aside id={showResult ? "mobile-results-panel" : listManagerOpen ? "mobile-lists-panel" : "mobile-places-panel"}
-        className="rf-sheet" {...sheetGestureHandlers}>
-        <div className="rf-title">
+        className="rf-sheet" aria-label={isRouteCalculationInProgress ? "경로 탐색" : title ?? "방문 장소 설정"} {...sheetGestureHandlers}>
+        <div className={title ? "rf-title" : "rf-title rf-handle-only"}>
           {showResult && <button className="rf-back" onClick={openEditor} disabled={busy} aria-label="동선 편집으로 돌아가기"><ArrowLeft size={20} /></button>}
-          <h1>{title}</h1>
+          {title && <h1>{title}</h1>}
           {showResult && result && <span>{result.orderedPlaces.length - Number(resultReturnToStart)}곳 · {resultReturnToStart ? "왕복" : "편도"}</span>}
           <MobileSheetHandle expanded={expanded} {...handlePointerHandlers} onStep={stepMobileSheet} />
           <ChevronUp className="rf-chevron" size={18} />
@@ -1111,7 +1129,7 @@ export function RouteFitPlanner() {
             onClearResult={clearRouteResult} onShare={() => void shareRoute()} isSharing={isSharingRoute}
             onEdit={openEditor} onStay={setStayId} departure={departure} onDeparture={setDeparture}
             onExpand={() => setMobileSheetState("expanded")} />
-          : listManagerOpen ? <div className="rf-scroll rf-saved map-list-manager">
+          : listManagerOpen ? <div className="rf-scroll rf-saved">
             <SavedPlacesPanel
               lists={member.placeLists}
               activeList={activeList}
@@ -1187,6 +1205,7 @@ export function RouteFitPlanner() {
                 {result && <button onClick={openResult}>{fresh ? "결과 보기" : "이전 결과"}</button>}
                 <button className="rf-primary" onClick={optimize} disabled={places.length < 2 || currentLocationLocating || isWorkspaceLoading}>
                   <Waypoints size={19} />{result ? "동선 다시 계산" : "동선 계산"}
+                  {!result && places.length < 2 && <small>{places.length ? "한 곳 더 추가" : "2~15곳"}</small>}
                 </button>
               </>}
             </div>
@@ -1199,7 +1218,7 @@ export function RouteFitPlanner() {
           segments={showResult && result ? result.segments : NO_SEGMENTS}
           onEditStay={showResult && fresh && !isSharingRoute ? setStayId : undefined}
           returnToStart={showResult && result ? resultReturnToStart : returnToStart}
-          highlightedSegmentIndex={hoveredSegmentIndex ?? selectedSegmentIndex}
+          highlightedSegmentIndex={selectedSegmentIndex ?? hoveredSegmentIndex}
           focusedSegmentIndex={selectedSegmentIndex}
           onSegmentSelect={handleMapSegmentSelect}
           onMapPlaceSelect={addPlace}
@@ -1239,7 +1258,9 @@ export function RouteFitPlanner() {
       {stayPlace && <StayDialog key={stayPlace.id} place={stayPlace}
         arrival={fresh && result ? routeSchedule(result, departure).end : undefined}
         onApply={applyStay} onClose={() => setStayId(null)} />}
-      <SavePlaceDialog place={saveTarget} lists={member.placeLists} initialSelectedListIds={savedListIdsForSaveTarget} onSave={(selectedListIds, initiallySelectedListIds) => void savePlace(selectedListIds, initiallySelectedListIds)} onClose={() => setSaveTarget(null)} />
+      <SavePlaceDialog place={saveTarget} lists={member.placeLists}
+        onCreateList={(name, color) => createList(name, color, false)}
+        initialSelectedListIds={savedListIdsForSaveTarget} onSave={(selectedListIds, initiallySelectedListIds) => void savePlace(selectedListIds, initiallySelectedListIds)} onClose={() => setSaveTarget(null)} />
       <LoginIntroDialog open={isLoginIntroOpen} onClose={() => setIsLoginIntroOpen(false)} />
       {shareDialogUrl && <dialog className="rf-dialog" ref={shareDialogRef} aria-label="공유 링크 복사" onCancel={() => setShareDialogUrl(null)}>
         <form onSubmit={event => { event.preventDefault(); void copySharedRouteLink(shareDialogUrl); }}>

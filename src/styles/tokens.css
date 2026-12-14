@@ -7,6 +7,10 @@
 
   /* RouteFit brand palette */
   --routefit-blue:rgb(37 99 235);
+  --routefit-ink:#17223b;
+  --routefit-muted:#536585;
+  --routefit-line:#e1e8f3;
+  --routefit-tint:#edf3ff;
   --routefit-blue-deep:rgb(36 83 200);
   --routefit-blue-strong:rgb(15 123 246);
   --routefit-sky:rgb(20 140 221);
