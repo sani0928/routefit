@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import {
+  KEYBOARD_OPEN_THRESHOLD,
   SHEET_QUERY as MOBILE_QUERY,
   clampMobileSheetHeight,
   getMobileSheetStageHeights,
   getNearestMobileSheetState,
+  standaloneLayoutHeight,
   stepMobileSheetState,
   type MobileSheetState,
 } from "@/lib/mobile-sheet";
@@ -29,7 +31,6 @@ type MobileSheetDrag = {
 const DRAG_CLAIM_DISTANCE = 10;
 const DRAG_COMMIT_DISTANCE = 42;
 const HANDLE_TAP_DISTANCE = 18;
-const KEYBOARD_OPEN_THRESHOLD = 120;
 
 function isIosTouchDevice() {
   const userAgent = navigator.userAgent;
@@ -37,20 +38,12 @@ function isIosTouchDevice() {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-function getIosStandaloneScreenHeight() {
-  const iosNavigator = navigator as Navigator & { standalone?: boolean };
-  if (iosNavigator.standalone !== true) return 0;
-
-  // A translucent iOS standalone status bar can make every viewport API omit
-  // a portion of the physical display. screen.height is reliable in this mode.
-  return Math.round(Math.max(window.screen.height, window.screen.availHeight));
-}
-
 function getSheetStageHeights() {
-  const root = document.documentElement;
-  const layoutViewportHeight = Number.parseFloat(root.style.getPropertyValue("--mobile-layout-viewport-height")) || window.innerHeight;
-  const navHeight = document.querySelector<HTMLElement>(".rf-header")?.getBoundingClientRect().height ?? 64;
-  return getMobileSheetStageHeights(layoutViewportHeight, navHeight, window.innerWidth);
+  const planner = document.querySelector<HTMLElement>(".rf-planner");
+  const style = planner && getComputedStyle(planner);
+  const top = Number.parseFloat(style?.paddingTop ?? "") || 0;
+  const bottom = Number.parseFloat(style?.getPropertyValue("--sheet-bottom-inset") ?? "") || 0;
+  return getMobileSheetStageHeights(planner?.clientHeight || window.innerHeight, top, window.innerWidth, bottom);
 }
 
 function clampSheetHeight(height: number) {
@@ -320,6 +313,8 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     };
     const root = document.documentElement;
     const visualViewport = window.visualViewport;
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+      || (isIosTouchDevice() && window.matchMedia("(display-mode: standalone)").matches);
 
     const syncVisibleViewport = () => {
       if (!mediaQuery.matches) {
@@ -337,12 +332,10 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       // Keep the sheet geometry anchored to that full layout viewport. Shrinking the
       // entire fixed layout with the keyboard makes Safari's own focus scrolling and
       // the sheet expansion compete, which is most visible in the search field.
-      const layoutViewportHeight = Math.round(Math.max(
-        visibleHeight,
-        window.innerHeight,
-        document.documentElement.clientHeight,
-        getIosStandaloneScreenHeight(),
-      ));
+      const measuredHeight = Math.round(Math.max(visibleHeight, window.innerHeight, root.clientHeight));
+      const layoutViewportHeight = standalone
+        ? standaloneLayoutHeight(window.innerWidth, measuredHeight, window.screen)
+        : measuredHeight;
       const viewportChanged = stableViewportRef.current.width !== width;
 
       // A shorter window at the same width is also a real resize. Only retain
@@ -354,7 +347,9 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
 
       const layoutHeight = stableViewportRef.current.height || layoutViewportHeight;
       const keyboardHeight = Math.max(0, layoutHeight - visibleHeight);
-      const keyboardOpen = editing && keyboardHeight >= KEYBOARD_OPEN_THRESHOLD;
+      // A modal owns its own scrolling. Don't collapse the map underneath it.
+      const keyboardOpen = editing && !document.activeElement?.closest("dialog")
+        && keyboardHeight >= KEYBOARD_OPEN_THRESHOLD;
       root.style.setProperty("--mobile-visual-viewport-height", `${visibleHeight}px`);
       root.style.setProperty("--mobile-layout-viewport-height", `${layoutHeight}px`);
       root.toggleAttribute("data-mobile-keyboard-open", keyboardOpen);

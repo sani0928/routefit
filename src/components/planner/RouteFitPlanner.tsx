@@ -1115,7 +1115,7 @@ export function RouteFitPlanner() {
       <aside id={showResult ? "mobile-results-panel" : listManagerOpen ? "mobile-lists-panel" : "mobile-places-panel"}
         className="rf-sheet" aria-label={isRouteCalculationInProgress ? "경로 탐색" : title ?? "방문 장소 설정"} {...sheetGestureHandlers}>
         <div className={title ? "rf-title" : "rf-title rf-handle-only"}>
-          {showResult && <button className="rf-back" onClick={openEditor} disabled={busy} aria-label="동선 편집으로 돌아가기"><ArrowLeft size={20} /></button>}
+          {(showResult || listManagerOpen) && <button className="rf-back" onClick={openEditor} disabled={busy} aria-label="동선 편집으로 돌아가기"><ArrowLeft size={20} /></button>}
           {title && <h1>{title}</h1>}
           {showResult && result && <span>{result.orderedPlaces.length - Number(resultReturnToStart)}곳 · {resultReturnToStart ? "왕복" : "편도"}</span>}
           <MobileSheetHandle expanded={expanded} {...handlePointerHandlers} onStep={stepMobileSheet} />
@@ -1135,7 +1135,7 @@ export function RouteFitPlanner() {
               activeList={activeList}
               places={savedListPlaces}
               routePlaces={places}
-              onBack={() => activeList ? setSelectedListId(null) : closeListManager()}
+              onBack={() => activeList ? setSelectedListId(null) : openEditor()}
               onSelect={(id) => { setFocusedSavedPlace(null); setSelectedListId(id); }}
               onCreate={(name, color) => void createList(name, color)}
               onUpdate={(id, name, color) => void updateList(id, name, color)}
@@ -1203,6 +1203,8 @@ export function RouteFitPlanner() {
             <div className="rf-actions">
               {searchQuery ? <button className="rf-primary" onClick={openEditor}>방문 장소 {places.length}곳 보기</button> : <>
                 {result && <button onClick={openResult}>{fresh ? "결과 보기" : "이전 결과"}</button>}
+                <button type="button" className="rf-bookmark" aria-label="저장한 장소" title="저장한 장소"
+                  disabled={busy || isWorkspaceLoading} onClick={openListManager}><Bookmark size={20} /></button>
                 <button className="rf-primary" onClick={optimize} disabled={places.length < 2 || currentLocationLocating || isWorkspaceLoading}>
                   <Waypoints size={19} />{result ? "동선 다시 계산" : "동선 계산"}
                   {!result && places.length < 2 && <small>{places.length ? "한 곳 더 추가" : "2~15곳"}</small>}

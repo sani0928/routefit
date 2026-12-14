@@ -58,6 +58,7 @@ export function CalculationStatus({ locating, count }: { locating: boolean; coun
     <div>
       <h2>{locating ? "현재 위치를 확인하고 있어요" : `${count}곳을 잇는 빠른 길을 찾고 있어요`}</h2>
       {slow && <p>평소보다 조금 더 걸리고 있어요.</p>}
+      <img className="rf-status-logo" src="/icons/logo.png" alt="루트핏 RouteFit" />
     </div>
   </section>;
 }

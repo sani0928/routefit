@@ -23,6 +23,22 @@
 .member-avatar { width:25px; height:25px; color:#fff; }
 .member-avatar img { width:100%; height:100%; object-fit:cover; }
 
+@media (width > 900px) {
+  .rf-header .member-guest, .rf-header .member-mobile-guide { display: none; }
+}
+@media (max-width: 900px) {
+  .rf-header .member-desktop-guide, .rf-header .member-auth > .member-login { display: none; }
+  .rf-header .member-auth-skeleton { width: var(--target); height: var(--target); border-radius: 50%; }
+  .rf-header .member-profile summary { box-shadow: 0 2px 12px #17223b24; }
+  .rf-header .member-profile-menu {
+    width: min(220px, 80vw);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 76px);
+    overflow-y: auto;
+  }
+  .rf-header .member-profile-menu p { margin: 4px 8px; font-size: 13px; }
+  .rf-header .member-profile-menu :is(a,button) { justify-content: flex-start; font-size: 15px; }
+}
+
 /* Place-list header and save affordance */
 .planner-panel .section-heading .place-return-toggle { margin:0; }
 

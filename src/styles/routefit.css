@@ -74,6 +74,7 @@
 .rf-title .rf-back { margin-left: -10px; color: var(--navy); }
 .rf-title .rf-handle, .rf-chevron, .rf-result .rf-endpoints { display: none; }
 @media (width > 900px) {
+  .rf-actions .rf-bookmark, .rf-status-logo, #mobile-lists-panel .rf-back { display: none; }
   .rf-title.rf-handle-only { display: none; }
   .rf-title.rf-handle-only + .rf-scroll { padding-top: 20px; }
 }
@@ -246,20 +247,35 @@
 @media (max-width: 1180px) {
   .rf-planner { --gutter: 20px; --heading: 22px; --body: 15px; --caption: 13px; }
 }
+/* The installed iOS viewport can end one status bar above the screen edge.
+   Keep the planner, sheet stops and drag controller on the same height. */
 @media (max-width: 900px) {
+  html:has(.rf-planner), body:has(.rf-planner) {
+    background: white;
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
   .rf-planner {
-    --header: calc(60px + env(safe-area-inset-top));
+    --header: 0px;
     --gutter: clamp(18px, 5.6vw, 42px);
     --heading: 20px;
-    --peek: min(48dvh, 430px);
+    --planner-height: var(--mobile-layout-viewport-height, 100dvh);
+    --sheet-bottom-inset: env(safe-area-inset-bottom, 0px);
+    --peek: min(calc(var(--planner-height) * .48), 430px);
     --sheet: var(--peek);
+    height: var(--planner-height);
+    padding-top: env(safe-area-inset-top, 0px);
     grid-template-columns: 100%;
   }
-  .rf-header { padding: env(safe-area-inset-top) 12px 0 16px; gap: 2px; }
-  .rf-header > img { width: min(115px, 36vw); }
-  .rf-header nav { margin: 0 0 0 auto; }
-  .rf-header nav button:first-child, .rf-header nav span, .rf-header a span,
-  .rf-planner ~ .routefit-qr-toggle, .rf-title .rf-back { display: none; }
+  .rf-header {
+    position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: calc(env(safe-area-inset-right) + 14px);
+    padding: 0; border: none; background: transparent;
+  }
+  .rf-header > :is(img,nav,a), [data-mobile-keyboard-open] .rf-header,
+  .rf-planner ~ .routefit-qr-toggle, #mobile-results-panel .rf-back { display: none; }
+  .rf-title .rf-back { position: relative; z-index: 1; margin: -10px 0; }
+  .rf-actions .rf-bookmark { flex: 0 0 var(--action); padding: 0; }
+  .rf-status-logo { width: 84px; margin: 10px auto 0; }
   /* Size the SDK itself to the uncovered map so its own logo and scale
      follow the sheet, including intermediate drag positions. */
   .rf-map {
@@ -270,10 +286,12 @@
   .rf-map .map-placeholder { height: 100%; padding: 8px 14px; overflow: hidden; }
   .rf-expanded .map-placeholder :is(svg,small,p) { display: none; }
   .rf-map .map-zoom-control { display: none; }
-  .rf-map .rf-fit { inset: 14px 14px auto auto; }
+  .rf-map .rf-fit { inset: 14px auto auto calc(env(safe-area-inset-left) + 14px); }
   .rf-map .map-search-retry { position: absolute; bottom: 28px; }
-  .rf-expanded { --sheet: calc(100dvh - var(--header) - clamp(72px, 10dvh, 96px)); }
-  .rf-collapsed { --sheet: 44px; }
+  .rf-expanded {
+    --sheet: max(var(--peek), calc(var(--planner-height) - env(safe-area-inset-top, 0px) - clamp(72px, var(--planner-height) * .1, 96px)));
+  }
+  .rf-collapsed { --sheet: calc(var(--target) + var(--sheet-bottom-inset)); }
   .rf-sheet {
     grid-area: 2 / 1; align-self: end; height: var(--mobile-sheet-drag-height, var(--sheet));
     max-height: 100%; border-radius: 24px 24px 0 0; border: none; box-shadow: 0 -4px 20px #10203b17;
@@ -296,7 +314,7 @@
   .rf-peek .rf-itinerary { display: none; }
   .rf-peek .rf-endpoints { width: 100%; justify-content: flex-start; display: flex; gap: 10px; padding: 0; margin-top: 9px; color: var(--navy); }
   .rf-endpoints span:not(.rf-badge) { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  .rf-actions { padding-block: 12px calc(12px + env(safe-area-inset-bottom)); }
+  .rf-actions { padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
   .rf-overview { padding: 14px 18px; }
   .rf-empty { padding: 18px 0; gap: 7px; }
   .rf-empty > svg { width: 92px; height: 30px; }
@@ -318,8 +336,10 @@
   .rf-metrics b { font-size: 16px; }
   .rf-actions button { gap: 4px; padding: 0 4px; font-size: 14px; }
 }
-@media (max-height: 640px) {
+@media (width > 900px) and (max-height: 640px) {
   .rf-planner { --header: calc(48px + env(safe-area-inset-top)); }
+}
+@media (max-height: 640px) {
   .rf-map .map-placeholder :is(svg,small) { display: none; }
   .rf-map .map-place-popup { padding: 6px 10px; }
   .rf-map .map-place-popup-address { margin-top: 0; -webkit-line-clamp: 1; }
@@ -359,6 +379,7 @@
    summary row and enough height above the sheet to distinguish route pins. */
 @media (min-width: 540px) and (max-width: 900px) and (max-height: 480px) {
   .rf-planner { --peek: 154px; --gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .rf-status-logo { width: 66px; margin-top: 4px; }
   .rf-peek .rf-sheet:has(> .rf-actions) {
     display: grid; grid-template-columns: 1fr max(280px, 42%); grid-template-rows: 62px minmax(0,1fr);
     padding-inline: var(--gutter);
@@ -450,6 +471,19 @@
 .rf-editor .search-results-sentinel { padding: 12px 0; text-align: center; color: var(--secondary); font-size: var(--caption); }
 @media (max-width: 900px) {
   .rf-peek .rf-scroll:has(.search-results,.recent-searches) { touch-action: auto; }
-  [data-mobile-keyboard-open] .rf-dialog { margin-block: 8px auto; }
+  [data-mobile-keyboard-open] .rf-dialog:not(.rf-stay) { margin-block: 8px auto; }
+  .rf-dialog.rf-stay {
+    --stay-top: calc(var(--stay-viewport-top, 0px) + env(safe-area-inset-top) + 12px);
+    --stay-height: calc(var(--mobile-visual-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+    /* Reduce the six vertical gaps as the keyboard takes up space. */
+    --stay-gap: clamp(8px, (var(--stay-height) - 252px) / 6, 24px);
+    inset-block: var(--stay-top) calc(100% - var(--stay-top) - var(--stay-height));
+    max-height: var(--stay-height); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .rf-dialog.rf-stay form { padding-block: var(--stay-gap); }
+  .rf-dialog.rf-stay p { margin-bottom: var(--stay-gap); }
+  .rf-dialog.rf-stay .rf-presets { margin-top: min(16px, var(--stay-gap)); }
+  .rf-dialog.rf-stay .rf-preview { padding-block: min(20px, var(--stay-gap)); }
+  .rf-dialog.rf-stay .rf-actions { position: sticky; bottom: 0; padding-top: min(14px, var(--stay-gap)); }
   [data-mobile-keyboard-open] .rf-editor :is(.recent-searches,.search-results) { max-height: calc(var(--mobile-visual-viewport-height) - 210px); }
 }

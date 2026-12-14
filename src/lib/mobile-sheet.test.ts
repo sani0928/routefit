@@ -3,11 +3,31 @@ import {
   clampMobileSheetHeight,
   getMobileSheetStageHeights,
   getNearestMobileSheetState,
+  standaloneLayoutHeight,
   stepMobileSheetState,
 } from "./mobile-sheet";
 
 describe("mobile sheet layout", () => {
   const stages = getMobileSheetStageHeights(800, 64);
+
+  it("fills the iPhone standalone screen without double-counting its status bar", () => {
+    const screen = { width: 402, height: 874 };
+    const height = standaloneLayoutHeight(402, 812, screen);
+    expect(height).toBe(874);
+    expect(standaloneLayoutHeight(402, 874, screen)).toBe(874);
+    const sheet = getMobileSheetStageHeights(height, 62, 402, 34);
+    expect(sheet.collapsed).toBe(78);
+    expect(sheet.peek).toBeCloseTo(419.52);
+    expect(sheet.expanded).toBeCloseTo(724.6);
+  });
+
+  it("respects rotation and does not stretch a partial window to the full screen", () => {
+    expect(standaloneLayoutHeight(874, 402, { width: 402, height: 874 })).toBe(402);
+    expect(standaloneLayoutHeight(874, 402, { width: 874, height: 402 })).toBe(402);
+    expect(standaloneLayoutHeight(600, 800, { width: 820, height: 860 })).toBe(800);
+    expect(standaloneLayoutHeight(820, 600, { width: 820, height: 1180 })).toBe(600);
+    expect(getMobileSheetStageHeights(402, 0, 874, 21).peek).toBe(154);
+  });
 
   it("keeps the peek height and visible map area within the configured bounds", () => {
     expect(stages).toEqual({ collapsed: 44, peek: 384, expanded: 656 });
