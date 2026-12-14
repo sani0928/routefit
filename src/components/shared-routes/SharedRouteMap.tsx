@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { isSharedCurrentLocation, type SharedRouteSnapshot } from "@/features/shared-routes/types";
+import { fitMargins, needsFit, observeMapGestures, type ViewportFit } from "@/lib/naver-maps/viewport";
 import { routeColor } from "@/lib/route-colors";
 
 type Props = {
@@ -38,43 +39,14 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
   const overlaysRef = useRef<naver.maps.OverlayView[]>([]);
   const popupRef = useRef<naver.maps.InfoWindow | null>(null);
   const selectRef = useRef(onSegmentSelect);
-  const viewportRef = useRef({ snapshot, highlightedSegmentIndex, focusedPlaceIndex });
+  const lastFit = useRef<ViewportFit | null>(null);
+  const [sizeRevision, setSizeRevision] = useState(0);
   const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
   const [mapReady, setMapReady] = useState(false);
 
-  viewportRef.current = { snapshot, highlightedSegmentIndex, focusedPlaceIndex };
-
-  const focusSelectedViewport = (targetMap = mapRef.current) => {
-    if (!targetMap || !window.naver) return;
-    const activeViewport = viewportRef.current;
-
-    if (activeViewport.focusedPlaceIndex !== null) {
-      const place = activeViewport.snapshot.result.orderedPlaces[activeViewport.focusedPlaceIndex];
-      if (!place) return;
-      targetMap.setZoom(15, true);
-      targetMap.panTo(new window.naver.maps.LatLng(place.latitude, place.longitude));
-      return;
-    }
-
-    if (activeViewport.highlightedSegmentIndex === null) return;
-    const segment = activeViewport.snapshot.result.segments[activeViewport.highlightedSegmentIndex];
-    if (!segment?.path.length) return;
-    const [[firstLongitude, firstLatitude], ...rest] = segment.path;
-    const bounds = new window.naver.maps.LatLngBounds(
-      new window.naver.maps.LatLng(firstLatitude, firstLongitude),
-      new window.naver.maps.LatLng(firstLatitude, firstLongitude),
-    );
-    rest.forEach(([longitude, latitude]) => bounds.extend(new window.naver.maps.LatLng(latitude, longitude)));
-    let centered = false;
-    const panToSegmentCenter = () => {
-      if (centered) return;
-      centered = true;
-      targetMap.panTo(bounds.getCenter());
-    };
-    window.naver.maps.Event.once(targetMap, "idle", panToSegmentCenter);
-    targetMap.fitBounds(bounds, { top: 72, right: 72, bottom: 72, left: 72 });
-    window.setTimeout(panToSegmentCenter, 180);
-  };
+  function markManual() {
+    if (lastFit.current) lastFit.current.manual = true;
+  }
 
   useEffect(() => { selectRef.current = onSegmentSelect; }, [onSegmentSelect]);
 
@@ -84,6 +56,7 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
     let observer: ResizeObserver | null = null;
     let resizeFrame: number | null = null;
     let mounted = true;
+    let stopObservingGestures: (() => void) | undefined;
 
     const initialize = () => {
       if (!mounted || !nodeRef.current || !window.naver || mapRef.current) return;
@@ -93,29 +66,32 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
         zoomControl: false,
       });
       mapRef.current = map;
+      lastFit.current = null;
+      stopObservingGestures = observeMapGestures(map, nodeRef.current, markManual);
       popupRef.current = new window.naver.maps.InfoWindow({
         content: "",
         maxWidth: 260,
         backgroundColor: "transparent",
         borderWidth: 0,
         disableAnchor: true,
-        disableAutoPan: true,
+        disableAutoPan: false,
         pixelOffset: new window.naver.maps.Point(0, -12),
         zIndex: 100,
       });
       setMapReady(true);
+      const shell = nodeRef.current.parentElement!;
       observer = new ResizeObserver(() => {
         if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
         resizeFrame = window.requestAnimationFrame(() => {
-          const rect = nodeRef.current?.getBoundingClientRect();
-          if (map && rect) {
+          const rect = shell.getBoundingClientRect();
+          if (mounted && map && rect.width && rect.height) {
             map.setSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
-            window.requestAnimationFrame(() => focusSelectedViewport(map));
+            setSizeRevision(n => n + 1);
           }
           resizeFrame = null;
         });
       });
-      observer.observe(nodeRef.current);
+      observer.observe(shell);
     };
 
     if (window.naver?.maps) initialize();
@@ -136,6 +112,7 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
     return () => {
       mounted = false;
       observer?.disconnect();
+      stopObservingGestures?.();
       if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
       overlaysRef.current.forEach((overlay) => overlay.setMap(null));
       overlaysRef.current = [];
@@ -164,18 +141,11 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
     overlaysRef.current = [];
 
     const places = snapshot.result.orderedPlaces;
-    const first = places[0] ?? DEFAULT_CENTER;
-    const bounds = new window.naver.maps.LatLngBounds(
-      new window.naver.maps.LatLng(first.latitude, first.longitude),
-      new window.naver.maps.LatLng(first.latitude, first.longitude),
-    );
-
     places.forEach((place, index) => {
       const position = new window.naver.maps.LatLng(place.latitude, place.longitude);
       const isReturnToStart = snapshot.returnToStart && index === places.length - 1 && isSharedCurrentLocation(place);
       const markerNumber = isReturnToStart ? 1 : index + 1;
       const markerColor = isReturnToStart ? routeColor(0) : routeColor(index);
-      bounds.extend(position);
       const marker = new window.naver.maps.Marker({
         position,
         map,
@@ -213,18 +183,38 @@ export function SharedRouteMap({ snapshot, highlightedSegmentIndex, focusedPlace
       overlaysRef.current.push(hitArea, line);
     });
 
-    if (places.length > 1 && focusedPlaceIndex === null && highlightedSegmentIndex === null) {
-      map.fitBounds(bounds, { top: 46, right: 46, bottom: 46, left: 46 });
-    }
   }, [snapshot, focusedPlaceIndex, highlightedSegmentIndex, mapReady]);
 
   useEffect(() => {
-    focusSelectedViewport();
-  }, [focusedPlaceIndex, highlightedSegmentIndex, mapReady, snapshot]);
+    const map = mapRef.current;
+    if (!mapReady || !map || !window.naver?.maps) return;
+    const { orderedPlaces, segments, summary } = snapshot.result;
+    const key = `${summary.calculatedAt}:${focusedPlaceIndex}:${highlightedSegmentIndex}`;
+    const size = map.getSize();
+    if (!needsFit(lastFit.current, key, size)) return;
+    lastFit.current = { key, width: size.width, height: size.height, manual: false };
+    const place = focusedPlaceIndex === null ? null : orderedPlaces[focusedPlaceIndex];
+    if (place) {
+      map.setZoom(15);
+      map.panTo(new window.naver.maps.LatLng(place.latitude, place.longitude));
+      return;
+    }
+    const selected = highlightedSegmentIndex === null ? null : segments[highlightedSegmentIndex];
+    const points = selected ? selected.path : snapshot.result.path;
+    const [lng, lat] = points[0] ?? [orderedPlaces[0].longitude, orderedPlaces[0].latitude];
+    const first = new window.naver.maps.LatLng(lat, lng);
+    const bounds = new window.naver.maps.LatLngBounds(first, first);
+    for (const [x, y] of points) bounds.extend(new window.naver.maps.LatLng(y, x));
+    if (!selected) {
+      for (const stop of orderedPlaces) bounds.extend(new window.naver.maps.LatLng(stop.latitude, stop.longitude));
+    }
+    map.fitBounds(bounds, fitMargins(size));
+  }, [focusedPlaceIndex, highlightedSegmentIndex, mapReady, snapshot, sizeRevision]);
 
   const changeZoom = (amount: number) => {
     const map = mapRef.current;
     if (!map) return;
+    markManual();
     map.setZoom(Math.min(21, Math.max(1, map.getZoom() + amount)), true);
   };
 

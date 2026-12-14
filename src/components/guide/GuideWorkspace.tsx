@@ -1,67 +1,113 @@
-import { Check, MapPin, Route, Search, Trash2, Undo2 } from "lucide-react";
-import type { GuidePlace, GuideStage } from "./guide-content";
+"use client";
 
-type GuideWorkspaceProps = {
-  places: GuidePlace[];
-  resultPlaces: GuidePlace[];
-  stage: GuideStage;
-  routePath: string;
-  visitPlaceCount: number;
-  routeEstimate: { distanceKm: number; travelMinutes: number };
-  suggestedPlaces: readonly GuidePlace[];
-  onAddPlace: (place: GuidePlace) => void;
-  onRemovePlace: (id: string) => void;
-  onCalculate: () => void;
-  onResetResult: () => void;
+import { useRef, useState } from "react";
+import { ArrowRight, Check, ChevronRight, Minus, Pencil, Plus, Waypoints } from "lucide-react";
+import { SegmentCarousel } from "@/components/route-planner/SegmentCarousel";
+import { clockTime, formatMinutes, routeSchedule } from "@/lib/route-schedule";
+import { GuideMap } from "./GuideMap";
+import { destinations, guideResult, type Destination, type GuideSchedule, type Stays } from "./guide-content";
+
+type ResultProps = {
+  demo: GuideSchedule;
+  active: number | null;
+  onSelect: (index: number | null) => void;
+  onStay: (place: Destination, minutes: number) => void;
 };
 
-function GuideMapPreview({ places, resultPlaces, routePath, withRoute }: Pick<GuideWorkspaceProps, "places" | "resultPlaces" | "routePath"> & { withRoute: boolean }) {
-  return <div className="guide-map-preview" aria-hidden="true">
-    <div className="guide-map-grid" />
-    <span className="guide-map-road road-one" />
-    <span className="guide-map-road road-two" />
-    {withRoute && <svg className="guide-route-line" viewBox="0 0 100 100" preserveAspectRatio="none"><path d={routePath} fill="none" pathLength="1" /></svg>}
-    {places.map((place, index) => <span className="guide-map-pin" style={{ left: `${place.position.x}%`, top: `${place.position.y}%` }} key={place.id}>
-      <b>{withRoute ? resultPlaces.findIndex((candidate) => candidate.id === place.id) + 1 : index + 1}</b>
-      <i>{place.name}</i>
-    </span>)}
-  </div>;
+function GuideResult({ demo, active, onSelect, onStay }: ResultProps) {
+  const { result, legs } = demo;
+  const schedule = routeSchedule(result, "10:00");
+  const stayIndex = Math.min(active ?? 0, legs.length - 2);
+  const waypoint = legs[stayIndex].to;
+  const stay = result.orderedPlaces[stayIndex + 1].stayDurationMinutes ?? 0;
+  const { totalStayDurationMinutes: totalStay } = result.summary;
+
+  return <>
+    {active === null ? <ol className="guide-overview" aria-label="전체 동선">
+      {legs.map(({ from, to, minutes }, index) => <li key={to.id}>
+        <button type="button" onClick={() => onSelect(index)}>
+          {from.name} <ArrowRight size={16} /> {to.name}
+          <span>{minutes}분</span><ChevronRight size={18} />
+        </button>
+      </li>)}
+    </ol> : <>
+      <SegmentCarousel result={result} schedule={schedule} index={active} onSelect={onSelect} />
+      <div className="guide-stay" role="group" aria-label={`${waypoint.name} 체류 시간`}>
+        <span>{waypoint.name} 체류</span>
+        <button type="button" aria-label="5분 줄이기" disabled={!stay}
+          onClick={() => onStay(waypoint, stay - 5)}><Minus size={19} /></button>
+        <output>{stay}분</output>
+        <button type="button" aria-label="5분 늘리기" disabled={stay >= 60}
+          onClick={() => onStay(waypoint, stay + 5)}><Plus size={19} /></button>
+      </div>
+    </>}
+    <div className="guide-arrival" aria-live="polite" aria-atomic="true">
+      <span>이동 {formatMinutes(schedule.total - totalStay)} · 체류 {formatMinutes(totalStay)}</span>
+      <strong key={schedule.end}>{clockTime(schedule.end)} 도착</strong>
+    </div>
+    <a className="guide-primary" href="/">내 장소로 시작하기 <ArrowRight size={19} /></a>
+  </>;
 }
 
-export function GuideWorkspace({
-  places,
-  resultPlaces,
-  stage,
-  routePath,
-  visitPlaceCount,
-  routeEstimate,
-  suggestedPlaces,
-  onAddPlace,
-  onRemovePlace,
-  onCalculate,
-  onResetResult,
-}: GuideWorkspaceProps) {
-  const canCalculate = visitPlaceCount >= 2;
+export function GuideWorkspace() {
+  const [places, setPlaces] = useState<Destination[]>([]);
+  const [stays, setStays] = useState<Stays>({});
+  const [showResult, setShowResult] = useState(false);
+  const [active, setActive] = useState<number | null>(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const workspace = useRef<HTMLElement>(null);
+  const demo = showResult ? guideResult(places, stays) : null;
 
-  return <section className="guide-step guide-step-workspace" id="guide-workspace" aria-label="방문 장소 추가와 동선 계산 체험">
-    <div className={`guide-workspace${stage === "result" ? " is-result" : ""}`}>
-      <GuideMapPreview places={places} resultPlaces={resultPlaces} routePath={routePath} withRoute={stage === "result"} />
-      {stage === "result" ? <div className="guide-panel guide-result-panel">
-        <div className="guide-result-heading"><span><Check /> 계산 완료</span><button type="button" onClick={onResetResult}><Undo2 /> 다시 해보기</button></div>
-        <div className="guide-result-card"><small>예상 소요 시간</small><strong>{routeEstimate.travelMinutes}분</strong><div><span>총 이동 거리 <b>{routeEstimate.distanceKm.toFixed(1)}km</b></span><span>방문 장소 <b>{visitPlaceCount}곳</b></span></div></div>
-        <div className="guide-panel-heading result-title"><div><h2>추천 방문 순서</h2></div></div>
-        <ol className="guide-result-order">{resultPlaces.map((place, index) => <li key={place.id}><b>{index + 1}</b><span>{place.name}</span></li>)}</ol>
-        <p className="guide-success-note"><Check /> 지도에서 경로를 확인해 보세요.</p>
-        <a className="guide-real-start" href="/">내 장소로 계산 시작하기</a>
-      </div> : <div className="guide-panel">
-        <div className="guide-panel-chrome"><span className="active" /><span className={stage === "calculating" ? "active" : ""} /><span /></div>
-        <div className="guide-panel-heading"><div><h2>방문 장소 추가</h2></div><span>{visitPlaceCount}곳 추가됨</span></div>
-        <p className="guide-panel-copy">검색창에서 장소나 주소를 찾을 수 있어요.<br />추가한 순서대로 방문 장소가 표시됩니다.</p>
-        <div className="guide-search" role="img" aria-label="장소, 주소 검색창 예시"><span className="guide-search-placeholder">장소, 주소 검색</span><span className="guide-search-submit"><Search /></span></div>
-        <div className="guide-suggestions" aria-label="예시 장소 추가"><span>예시로 추가</span>{suggestedPlaces.filter((place) => !places.some((current) => current.id === place.id)).map((place) => <button type="button" key={place.id} onClick={() => onAddPlace(place)}><MapPin />{place.name}</button>)}</div>
-        <ol className="guide-place-list">{places.map((place, index) => <li key={place.id} data-guide-place-id={place.id} className={`guide-place-item${index === 0 ? " is-start" : ""}`}><div className="guide-place-card"><b>{index + 1}</b><span><strong>{place.name}</strong><small>{index === 0 ? "출발 기준 위치" : "방문할 장소"}</small></span>{index > 0 && <button type="button" className="guide-place-delete" onClick={() => onRemovePlace(place.id)} aria-label={`${place.name} 삭제`}><Trash2 /></button>}</div></li>)}</ol>
-        {stage === "calculating" ? <div className="guide-calculating" aria-live="polite" aria-label="동선 계산 중"><span /></div> : <button className="guide-calculate" type="button" disabled={!canCalculate} onClick={onCalculate}><Route />{canCalculate ? "동선 계산" : "장소를 2곳 이상 추가해 보세요."}</button>}
-      </div>}
+  function toggle(place: Destination) {
+    const selected = places.includes(place);
+    setPlaces(destinations.filter(item => item === place ? !selected : places.includes(item)));
+    if (selected) setStays(current => ({ ...current, [place.id]: 0 }));
+  }
+
+  function changeView(result: boolean, index: number | null) {
+    setShowResult(result);
+    setActive(index);
+    // Reveal the result on short screens without scrolling the map out of view.
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      const bounds = workspace.current?.getBoundingClientRect();
+      if (result && !showResult && bounds && bounds.bottom > window.innerHeight && bounds.top > 0) {
+        workspace.current?.scrollIntoView({ block: "start" });
+      } else {
+        heading.current?.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  return <section ref={workspace} className="guide-workspace" id="guide-workspace" aria-labelledby="guide-title">
+    <GuideMap places={places} schedule={demo} active={active} onToggle={toggle} />
+    <div className="guide-panel">
+      <div className="guide-heading">
+        <h1 id="guide-title" tabIndex={-1} ref={heading}>{demo ? "추천 동선 예시" : "예시 장소 추가"}</h1>
+        {demo ? <button type="button" onClick={() => changeView(false, 0)}><Pencil size={15} />장소 편집</button>
+          : <span role="status">{places.length}곳 선택</span>}
+      </div>
+      {demo ? <GuideResult demo={demo} active={active}
+        onSelect={index => {
+          if (index === null || active === null) changeView(true, index);
+          else setActive(index);
+        }}
+        onStay={(place, minutes) => setStays(current => ({ ...current, [place.id]: minutes }))} />
+      : <>
+        <p className="guide-prompt">중앙역에서 출발해요. 두 곳 이상 골라 보세요.</p>
+        <div className="guide-options" role="group" aria-label="방문 장소">
+          {destinations.map(place => {
+            const Icon = place.icon;
+            const selected = places.includes(place);
+            return <button key={place.id} type="button" aria-pressed={selected} onClick={() => toggle(place)}>
+              <Icon size={21} aria-hidden="true" />{place.name}
+              {selected ? <Check size={21} /> : <Plus size={21} />}
+            </button>;
+          })}
+        </div>
+        <button className="guide-primary" type="button" disabled={places.length < 2}
+          onClick={() => changeView(true, 0)}><Waypoints size={20} />동선 계산</button>
+      </>}
     </div>
   </section>;
 }

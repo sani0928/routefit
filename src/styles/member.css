@@ -13,25 +13,7 @@
 .member-profile-menu p { overflow:hidden; margin:0 0 8px; color:#789; font-size:.61rem; text-overflow:ellipsis; white-space:nowrap; }
 .member-profile-menu a,.member-profile-menu button { display:flex; align-items:center; gap:6px; width:100%; padding:6px; border-radius:6px; color:#3d4a5a; background:transparent; font-size:.67rem; text-align:left; text-decoration:none; }
 .member-auth-skeleton { width:82px; height:31px; border-radius:9px; background:#eef3f8; }
-.saved-places-panel { padding-top:3px; }
-.member-panel-top { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
-.member-panel-top > div { min-width:0; flex:1; }
-.member-panel-top .eyebrow { margin:0 0 2px; }
-.member-panel-top h2 { margin:0; color:#26364e; font-size:1rem; }
-.member-count { margin:9px 1px 7px; color:#8a9aae; font-size:.61rem; font-weight:800; }
-.place-list-cards,.saved-place-list { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
-.place-list-card { display:flex; width:100%; align-items:center; gap:8px; padding:10px; border:1px solid #e1eaf3; border-radius:10px; color:#35475e; background:#fff; text-align:left; }
-.place-list-card span:nth-child(2) { min-width:0; flex:1; }
-.place-list-card strong,.place-list-card small,.saved-place-list strong,.saved-place-list small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.place-list-card strong,.saved-place-list strong { font-size:.71rem; }
-.place-list-card small,.saved-place-list small { margin-top:3px; color:#8b9aad; font-size:.61rem; }
-.saved-place-list li { display:flex; align-items:center; gap:7px; padding:9px; border:1px solid #e1eaf3; border-radius:10px; background:#fff; }
-.saved-place-list li > div:first-child { min-width:0; flex:1; }
-.saved-place-actions { display:flex; align-items:center; gap:3px; }
-.saved-place-actions button { display:grid; width:27px; height:27px; place-items:center; padding:0; border-radius:6px; color:#526b89; background:transparent; }
-.saved-place-actions button:last-child { color:#a45a61; }
-.map-list-manager .saved-places-panel { padding:0; }
-.map-list-manager .member-panel-top { padding-top:0; }
+
 /* Minimal Google sign-in and avatar-only member menu. */
 .member-login { display:grid; width:32px; height:32px; place-items:center; padding:5px; border:1px solid #e2e8f0; border-radius:50%; background:#fff; box-shadow:0 2px 6px #0f172a0d; transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease; }
 .member-login:hover:not(:disabled) { border-color:#cbd5e1; box-shadow:0 5px 12px #0f172a18; transform:translateY(-1px); }
@@ -40,127 +22,9 @@
 .member-profile summary:hover { border-color:#bcd2ef; box-shadow:0 5px 12px #0f172a18; }
 .member-avatar { width:25px; height:25px; color:#fff; }
 .member-avatar img { width:100%; height:100%; object-fit:cover; }
-/* A deliberate, informative stop before leaving RouteFit for Google OAuth. */
-.login-intro-backdrop { position:fixed; z-index:200; inset:0; display:grid; place-items:center; padding:24px; background:rgb(15 31 53 / .48); backdrop-filter:blur(7px); animation:login-intro-backdrop-in .18s ease-out both; }
-.login-intro-dialog { position:relative; width:min(100%,440px); padding:30px; border:1px solid #d8e5f2; border-radius:22px; background:#fff; box-shadow:0 24px 64px rgb(15 31 53 / .28); animation:login-intro-dialog-in .22s cubic-bezier(.22,.9,.3,1) both; user-select:none; -webkit-user-select:none; }
-.login-intro-dialog img { -webkit-user-drag:none; user-drag:none; }
-.login-intro-backdrop.is-exiting { animation:login-intro-backdrop-out .18s ease-in both; }
-.login-intro-dialog.is-exiting { animation:login-intro-dialog-out .18s ease-in both; }
-@keyframes login-intro-backdrop-in { from { opacity:0; } to { opacity:1; } }
-@keyframes login-intro-backdrop-out { from { opacity:1; } to { opacity:0; } }
-@keyframes login-intro-dialog-in { from { opacity:0; transform:translateY(14px) scale(.975); } to { opacity:1; transform:translateY(0) scale(1); } }
-@keyframes login-intro-dialog-out { from { opacity:1; transform:translateY(0) scale(1); } to { opacity:0; transform:translateY(8px) scale(.985); } }
-.login-intro-close { position:absolute; top:16px; right:16px; display:grid; width:32px; height:32px; place-items:center; padding:0; border-radius:50%; color:#72859b; background:#f3f7fb; }
-.login-intro-close:hover { color:#3c526d; background:#e7f0f8; }
-.login-intro-eyebrow { display:block; margin-bottom:8px; color:#2d80d6; font-size:.66rem; font-weight:900; letter-spacing:.12em; }
-.login-intro-dialog h2 { max-width:310px; margin:0; color:#213751; font-size:1.38rem; letter-spacing:-.055em; line-height:1.3; }
-.login-intro-description { margin:10px 0 20px; color:#718299; font-size:.82rem; line-height:1.65; }
-.login-intro-benefits { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
-.login-intro-benefits li { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px solid #e1ebf5; border-radius:13px; background:#fbfdff; }
-.login-intro-benefits li > span { display:grid; width:32px; height:32px; flex:0 0 32px; place-items:center; border-radius:10px; color:#246dcc; background:#eaf3ff; }
-.login-intro-benefits strong,.login-intro-benefits small { display:block; }
-.login-intro-benefits strong { color:#344b67; font-size:.78rem; }
-.login-intro-benefits small { margin-top:3px; color:#7c8da1; font-size:.67rem; line-height:1.5; }
-.login-intro-security { display:flex; align-items:flex-start; gap:9px; margin-top:14px; padding:12px; border-radius:12px; color:#39705f; background:#effaf5; }
-.login-intro-security > svg { flex:0 0 auto; margin-top:1px; color:#17825d; }
-.login-intro-security p { margin:0; }
-.login-intro-security strong,.login-intro-security span { display:block; }
-.login-intro-security strong { font-size:.72rem; }
-.login-intro-security span { margin-top:3px; color:#5d7d72; font-size:.63rem; line-height:1.5; }
-.login-intro-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:8px; margin-top:20px; }
-.login-intro-actions button { min-height:43px; border-radius:11px; font-size:.74rem; font-weight:850; }
-.login-intro-secondary { color:#63758c; background:#f1f5f9; }
-.login-intro-secondary:hover { color:#455b74; background:#e6edf4; }
-.login-intro-primary { display:flex; align-items:center; justify-content:center; gap:7px; color:#fff; background:#2563eb; box-shadow:0 7px 16px #2563eb38; }
-.login-intro-primary:hover { background:#1d56d4; }
-.login-intro-primary:focus-visible,.login-intro-close:focus-visible,.login-intro-secondary:focus-visible { outline:3px solid #8db8ff; outline-offset:2px; }
-.login-intro-primary img { width:17px; height:17px; padding:2px; border-radius:50%; background:#fff; object-fit:contain; }
-@media (max-width:700px) {
-  .login-intro-backdrop { align-items:end; padding:0; }
-  .login-intro-dialog { width:100%; max-height:calc(100dvh - 18px); overflow-y:auto; padding:25px 20px max(26px,calc(env(safe-area-inset-bottom) + 18px)); border-right:0; border-bottom:0; border-left:0; border-radius:22px 22px 0 0; animation-name:login-intro-sheet-in; }
-  .login-intro-dialog.is-exiting { animation-name:login-intro-sheet-out; }
-  .login-intro-dialog h2 { max-width:calc(100% - 36px); font-size:1.27rem; }
-  .login-intro-description { margin-bottom:17px; }
-  .login-intro-benefits li { padding:11px; }
-  .login-intro-actions { grid-template-columns:1fr; gap:7px; margin-top:17px; }
-  .login-intro-primary { grid-row:1; }
-}
-@keyframes login-intro-sheet-in { from { opacity:0; transform:translateY(100%); } to { opacity:1; transform:translateY(0); } }
-@keyframes login-intro-sheet-out { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(100%); } }
-@media (prefers-reduced-motion: reduce) { .login-intro-backdrop { backdrop-filter:none; animation:none; } .login-intro-dialog { animation:none; } }
-/* Compact place-list manager: browsing is primary, editing lives in a focused dialog. */
-.map-list-manager { padding:16px; overflow:hidden; }
-.map-list-manager .saved-places-panel { min-height:170px; }
-.map-list-manager .place-list-cards { gap:7px; margin-top:14px; }
-.map-list-manager .place-list-card { min-height:58px; gap:10px; padding:10px 11px; border-color:#e3ebf4; border-radius:12px; transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
-.map-list-manager .place-list-card:hover { border-color:#b8d0ed; box-shadow:0 7px 16px #1d4f8a12; transform:translateY(-1px); }
-.map-list-manager .place-list-card strong { color:#30435d; font-size:.75rem; }
-.map-list-manager .place-list-card small { margin-top:3px; color:#91a0b2; font-size:.61rem; }
-.map-list-manager .saved-place-list { gap:6px; }
-.map-list-manager .saved-place-list li { min-height:54px; padding:9px 10px; border-color:#e3ebf4; border-radius:11px; }
-.map-list-manager .saved-place-list strong { color:#31445d; font-size:.71rem; }
-.map-list-manager .saved-place-list small { font-size:.59rem; }
-.map-list-manager .saved-place-actions { gap:2px; }
-.map-list-manager .saved-place-actions button { width:26px; height:26px; color:#657b97; }
-.map-list-manager .saved-place-actions button:hover { color:#2563eb; background:transparent; }
-.map-list-manager .saved-place-actions button:last-child:hover { color:#d24d58; }
-.map-list-manager .place-list-cards { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:11px 8px; margin-top:17px; }
-.map-list-manager .place-list-cards li { min-width:0; }
-.map-list-manager .place-list-card { display:grid; min-height:0; justify-items:center; gap:6px; padding:0; border:0; border-radius:0; color:#61748c; background:transparent; text-align:center; box-shadow:none; }
-.map-list-manager .place-list-card:hover { border:0; box-shadow:none; transform:translateY(-1px); }
-.map-list-manager .place-list-card .list-color-dot { width:31px; height:31px; flex:0 0 31px; border:3px solid #fff; box-shadow:0 0 0 1px #dce6f2,0 4px 8px #1d4f8a20; }
-.map-list-manager .place-list-card > span:last-child { display:block; width:100%; overflow:hidden; color:#50657d; font-size:.59rem; font-weight:750; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
-@media (max-width:520px) { .map-list-manager .place-list-cards { gap:10px 6px; } .map-list-manager .place-list-card .list-color-dot { width:28px; height:28px; flex-basis:28px; }}
+
 /* Place-list header and save affordance */
 .planner-panel .section-heading .place-return-toggle { margin:0; }
-
-/* Keep a long saved-place collection inside the list overlay. */
-.map-list-manager .place-list-detail { display:flex; min-height:0; flex-direction:column; }
-.map-list-manager .place-list-detail .saved-place-list { min-height:0; max-height:clamp(220px,calc(100vh - 430px),340px); overflow-y:auto; padding-right:2px; scrollbar-width:none; overscroll-behavior:contain; }
-.map-list-manager .place-list-detail .saved-place-list::-webkit-scrollbar { display:none; }
-.map-list-manager .place-list-detail .list-pagination { flex:0 0 auto; }
-@media (max-width:700px) { .map-list-manager .place-list-detail .saved-place-list { max-height:calc(52vh - 120px); }}
-/* Keep the place-list manager stable regardless of the current page size. */
-.map-list-manager {
-  height: 390px;
-  max-height: calc(100% - 202px);
-}
-
-.map-list-manager .saved-places-panel {
-  display: flex;
-  min-height: 100%;
-  height: 100%;
-  flex-direction: column;
-}
-
-.map-list-manager .place-list-overview .place-list-cards {
-  flex: 1 1 auto;
-  align-content: start;
-  overflow-y: auto;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
-}
-
-.map-list-manager .place-list-overview .place-list-cards::-webkit-scrollbar {
-  display: none;
-}
-
-.map-list-manager .place-list-detail .saved-place-list {
-  flex: 1 1 auto;
-  max-height: none;
-}
-
-/* On phones, make list management a focused map-covering workspace. */
-@media (max-width: 700px) {
-
-  .map-list-manager .saved-places-panel {
-    min-height: 100%;
-    height: 100%;
-  }
-
-  .map-list-manager .place-list-detail .saved-place-list {
-    max-height: none;
-  }}
 
 /* dnd-kit sortable feedback: no native drag image, only clear in-list movement. */
 .planner-panel .place-list.dnd-sorting {
@@ -221,15 +85,6 @@
   height: var(--dnd-height, auto);
   max-height: var(--dnd-height, auto);
 }
-/* Saved-place rows must not stretch when a page has only a few items. */
-.map-list-manager .place-list-detail .saved-place-list {
-  grid-auto-rows:54px;
-  align-content:start;
-}
-.map-list-manager .place-list-detail .saved-place-list > li {
-  height:54px;
-  min-height:54px;
-}
 
 .planner-panel .place-section .place-list-scroll {
   min-height:0;
@@ -254,88 +109,6 @@
   padding-right:0;
 }
 
-/* Place-list manager: favour recognition and quick route building over color-only browsing. */
-.map-list-manager .list-overview-header > div:first-child p {
-  margin:3px 0 0;
-  color:#8797aa;
-  font-size:.61rem;
-  font-weight:650;
-  line-height:1.35;
-}
-.map-list-manager .place-list-cards {
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:8px;
-  margin-top:15px;
-}
-.map-list-manager .place-list-card {
-  display:flex;
-  min-height:64px;
-  align-items:center;
-  justify-items:normal;
-  gap:9px;
-  padding:10px;
-  border:1px solid #e3ebf4;
-  border-radius:12px;
-  color:#50657d;
-  background:#fbfdff;
-  text-align:left;
-  box-shadow:0 2px 5px #1d4f8a08;
-}
-.map-list-manager .place-list-card:hover {
-  border-color:#b8d0ed;
-  background:#fff;
-  box-shadow:0 7px 16px #1d4f8a12;
-  transform:translateY(-1px);
-}
-.map-list-manager .place-list-card .list-color-dot {
-  width:24px;
-  height:24px;
-  flex:0 0 24px;
-  border-width:2px;
-}
-.map-list-manager .place-list-card .list-card-copy {
-  min-width:0;
-  flex:1;
-}
-.map-list-manager .place-list-card .list-card-copy strong,
-.map-list-manager .place-list-card .list-card-copy small {
-  display:block;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.map-list-manager .place-list-card .list-card-copy strong { color:#30435d; font-size:.72rem; }
-.map-list-manager .place-list-card .list-card-copy small { margin-top:3px; color:#91a0b2; font-size:.58rem; font-weight:700; }
-.map-list-manager .place-list-card .list-card-arrow { margin-left:0; color:#9aabc0; transform:none; }
-.map-list-manager .saved-place-search {
-  display:flex;
-  align-items:center;
-  gap:6px;
-  height:34px;
-  margin:0 0 9px;
-  padding:0 8px;
-  border:1px solid #dce7f3;
-  border-radius:9px;
-  color:#7990aa;
-  background:#fbfdff;
-}
-.map-list-manager .saved-place-search:focus-within { border-color:#9ec2ef; box-shadow:0 0 0 3px #2563eb12; }
-.map-list-manager .saved-place-search input { min-width:0; height:100%; padding:0; border:0; color:#3b4f69; background:transparent; font-size:.66rem; outline:0; }
-.map-list-manager .saved-place-search input::placeholder { color:#9aa9bb; }
-.map-list-manager .saved-place-search button { display:grid; width:20px; height:20px; place-items:center; padding:0; border-radius:5px; color:#7890a9; background:transparent; }
-.map-list-manager .saved-place-search button:hover { color:#2563eb; background:#edf5ff; }
-.map-list-manager .saved-place-actions .saved-place-add-action { display:flex; width:auto; min-width:43px; gap:2px; padding:0 5px; color:#2563eb; font-size:.56rem; font-weight:800; }
-.map-list-manager .saved-place-add-action span { line-height:1; }
-@media (max-width:520px) {
-  .map-list-manager .place-list-cards { grid-template-columns:1fr; }
-  .map-list-manager .place-list-card { min-height:58px; }}
-
-@media (max-width:700px) {
-  .planner-panel.mobile-sheet-panel .place-list-scroll { max-height:calc(100dvh - 300px); }
-  .map-list-manager .saved-places-panel { min-height:0; height:100%; }
-  .map-list-manager .place-list-detail .saved-place-list,
-  .map-list-manager .place-list-overview .place-list-cards { max-height:none; }
-  .map-list-manager .place-list-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }}
 /* Mobile account entry stays available while map and sheets are explored. */
 .mobile-member-overlay { display: none; }
 
@@ -387,340 +160,6 @@
   .app-shell.mobile-sheet-peek .planner-panel.mobile-sheet-panel .place-list-scroll {
     overflow-y: hidden;
   }}
-/* Keep the saved-place search hint aligned with the compact card interface. */
-.saved-places-panel .saved-place-search input { color:#415671; font-size:.78rem; font-weight:700; letter-spacing:-.02em; }
-.saved-places-panel .saved-place-search input::placeholder { color:#9aabbe; font-size:.74rem; font-weight:650; letter-spacing:-.025em; opacity:1; }
-/* Saved-list collection view: dense, scannable rows that retain RouteFit's light map language. */
-.map-list-manager .place-list-overview .list-overview-header {
-  align-items: center;
-  min-height: 42px;
-  padding: 2px;
-}
-
-.map-list-manager .place-list-overview .list-overview-heading > span {
-  display: block;
-  margin-bottom: 3px;
-  color: #6f84a0;
-  font-size: .58rem;
-  font-weight: 850;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.map-list-manager .place-list-overview .list-overview-heading h2 {
-  font-size: 1.08rem;
-  font-weight: 850;
-  letter-spacing: -.045em;
-}
-
-.map-list-manager .place-list-overview .list-overview-heading .list-overview-count {
-  color: var(--routefit-blue, #2563eb);
-}
-
-.map-list-manager .place-list-overview .list-overview-heading p {
-  margin: 4px 0 0;
-  color: #8192a7;
-  font-size: .67rem;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.map-list-manager .place-list-overview .list-overview-header > div:last-child { gap: 6px; }
-.map-list-manager .place-list-overview .list-create-button { color: #fff; border-color: #2563eb; background: #2563eb; box-shadow: 0 5px 12px rgb(37 99 235 / .2); }
-.map-list-manager .place-list-overview .list-create-button:hover { color: #fff; border-color: #1d4ed8; background: #1d4ed8; }
-
-.map-list-manager .place-list-overview .place-list-cards.place-list-collection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  margin-top: 0;
-  padding: 0 2px;
-  border-top: 1px solid #e8eef6;
-  border-bottom: 1px solid #e8eef6;
-  border-radius: 0;
-  background: transparent;
-}
-
-.map-list-manager .place-list-overview .place-list-collection > li + li { border-top: 1px solid #edf2f7; }
-
-.map-list-manager .place-list-overview .place-list-collection .place-list-card {
-  display: grid;
-  width: 100%;
-  min-height: 72px;
-  grid-template-columns: 42px minmax(0, 1fr) 20px;
-  align-items: center;
-  justify-items: stretch;
-  gap: 11px;
-  padding: 10px 2px;
-  border: 0;
-  border-radius: 0;
-  color: #26384f;
-  background: transparent;
-  text-align: left;
-  box-shadow: none;
-}
-
-.map-list-manager .place-list-overview .place-list-collection .place-list-card:hover {
-  border: 0;
-  background: linear-gradient(90deg, #f4f8ff, transparent);
-  box-shadow: none;
-  transform: none;
-}
-
-.map-list-manager .place-list-overview .list-color-emblem {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 15px;
-  color: #fff;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4), 0 4px 10px rgb(15 23 42 / .12);
-}
-
-.map-list-manager .place-list-overview .list-color-emblem svg { stroke-width: 2.2; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy { min-width: 0; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy strong { display: block; overflow: hidden; color: #26384f; font-size: .84rem; font-weight: 820; letter-spacing: -.025em; text-overflow: ellipsis; white-space: nowrap; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy small { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; overflow: hidden; color: #8a9aaf; font-size: .66rem; font-weight: 700; white-space: nowrap; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy small > span:last-child { overflow: hidden; margin-left: auto; text-align: right; text-overflow: ellipsis; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy small b { color: #526f91; font-weight: 850; }
-.map-list-manager .place-list-overview .place-list-collection .list-card-arrow { align-self: center; color: #9aabc0; }
-
-@media (max-width: 700px) {
-  .map-list-manager .place-list-overview .place-list-cards.place-list-collection { grid-template-columns: minmax(0, 1fr); }
-  .map-list-manager .place-list-overview .place-list-collection .place-list-card { min-height: 76px; padding-block: 12px; }}
-/* Saved-place detail follows the collection language of the list overview. */
-.map-list-manager .place-list-detail .list-detail-header {
-  min-height: 46px;
-  padding: 1px 2px 0;
-}
-
-.map-list-manager .place-list-detail .list-detail-title { gap: 9px; }
-.map-list-manager .place-list-detail .list-detail-title strong { color: #26384f; font-size: .91rem; font-weight: 850; letter-spacing: -.035em; }
-
-.map-list-manager .place-list-detail .list-detail-emblem {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  place-items: center;
-  border-radius: 11px;
-  color: #fff;
-  background: var(--list-color, #2563eb);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--list-color, #2563eb) 28%, transparent);
-}
-
-.map-list-manager .place-list-detail .list-detail-emblem svg { stroke-width: 2.25; }
-
-.map-list-manager .place-list-detail .list-detail-context {
-  margin: 9px 2px 11px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--list-color, #2563eb) 18%, #dbe7f5);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--list-color, #2563eb) 5%, #fff);
-}
-
-.map-list-manager .place-list-detail .list-detail-context b,
-.map-list-manager .place-list-detail .list-detail-context span:last-child { color: var(--list-color, #2563eb); }
-
-.map-list-manager .place-list-detail .saved-place-list.saved-place-collection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  margin-top: 2px;
-  padding: 0 2px;
-  border-top: 1px solid #e8eef6;
-  border-bottom: 1px solid #e8eef6;
-  border-radius: 0;
-  background: transparent;
-}
-
-.map-list-manager .place-list-detail .saved-place-collection > li,
-.map-list-manager .place-list-detail .saved-place-list.saved-place-collection > li {
-  display: grid;
-  height: auto;
-  min-height: 68px;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 2px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.map-list-manager .place-list-detail .saved-place-collection > li + li { border-top: 1px solid #edf2f7; }
-
-.map-list-manager .place-list-detail .saved-place-index {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 10px;
-  color: var(--list-color, #2563eb);
-  background: color-mix(in srgb, var(--list-color, #2563eb) 12%, #fff);
-  font-size: .61rem;
-  font-weight: 900;
-}
-
-.map-list-manager .place-list-detail .saved-place-collection li > div:first-of-type { min-width: 0; }
-.map-list-manager .place-list-detail .saved-place-collection strong { color: #30435d; font-size: .74rem; font-weight: 820; }
-.map-list-manager .place-list-detail .saved-place-collection small { margin-top: 4px; color: #8a9aaf; font-size: .61rem; font-weight: 650; }
-
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-actions { gap: 4px; }
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action {
-  min-width: 48px;
-  height: 30px;
-  gap: 3px;
-  padding: 0 7px;
-  border: 1px solid color-mix(in srgb, var(--list-color, #2563eb) 25%, #dbe7f5);
-  border-radius: 9px;
-  color: var(--list-color, #2563eb);
-  background: color-mix(in srgb, var(--list-color, #2563eb) 5%, #fff);
-  font-size: .59rem;
-  font-weight: 850;
-}
-
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action:hover { background: color-mix(in srgb, var(--list-color, #2563eb) 12%, #fff); }
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action.is-on-route {
-  border-color: #fecaca;
-  color: #dc2626;
-  background: #fff7f7;
-}
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action.is-on-route:hover { background: #fff1f2; }
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-actions > button:last-child { color: #8b9caf; }
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-actions > button:last-child:hover { color: #d24d58; }
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-actions > button.is-pending-removal {
-  color: #dc2626;
-}
-
-@media (max-width: 700px) {
-  .map-list-manager .place-list-detail .saved-place-collection > li,
-  .map-list-manager .place-list-detail .saved-place-list.saved-place-collection > li { min-height: 72px; }}
-/* Desktop list overlay: keep the stable frame and scroll only the collection body. */
-@media (min-width: 701px) {
-
-  .map-list-manager .saved-places-panel {
-    display: flex;
-    min-height: 0;
-    height: 100%;
-    flex-direction: column;
-  }
-
-  .map-list-manager .place-list-overview,
-  .map-list-manager .place-list-detail {
-    min-height: 0;
-  }
-
-  .map-list-manager .place-list-overview .place-list-cards,
-  .map-list-manager .place-list-detail .saved-place-list {
-    min-height: 0;
-    max-height: none;
-    flex: 1 1 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }}
-
-/* Mobile tabs and sheet gestures already provide a clear exit from the list workspace. */
-@media (max-width: 700px) {
-  .map-list-manager .place-list-overview .list-close-button { display: none; }}
-/* List creation and editing stay within the same collection workspace. */
-.map-list-manager .place-list-editor-screen {
-  display: flex;
-  min-height: 0;
-  height: 100%;
-  flex-direction: column;
-}
-/* Collection rows use stable grid areas so the title and metadata never overlap. */
-.map-list-manager .place-list-overview .place-list-collection .place-list-card {
-  grid-template-areas: "emblem copy arrow";
-}
-
-.map-list-manager .place-list-overview .place-list-collection .list-color-emblem {
-  grid-area: emblem;
-}
-
-.map-list-manager .place-list-overview .place-list-collection .list-card-copy {
-  display: grid;
-  grid-area: copy;
-  min-width: 0;
-  align-content: center;
-  grid-template-rows: minmax(0, auto) minmax(0, auto);
-}
-
-.map-list-manager .place-list-overview .place-list-collection .list-card-arrow {
-  grid-area: arrow;
-  justify-self: end;
-}
-/* Desktop collection overlay: reserve a concrete grid row for the scrollable list. */
-@media (min-width: 701px) {
-  .map-list-manager .place-list-overview {
-    display: grid;
-    height: 100%;
-    min-height: 0;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-
-  .map-list-manager .place-list-overview .place-list-cards.place-list-collection {
-    display: grid;
-    min-height: 0;
-    height: 100%;
-    align-content: start;
-    overflow-y: auto;
-  }}
-/* Desktop saved-place detail reserves its own scroll row, independent of search or pagination. */
-@media (min-width: 701px) {
-  .map-list-manager .place-list-detail {
-    display: grid;
-    height: 100%;
-    min-height: 0;
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-  }
-
-  .map-list-manager .place-list-detail .list-detail-header { grid-row: 1; }
-  .map-list-manager .place-list-detail .list-detail-context { grid-row: 2; }
-  .map-list-manager .place-list-detail .saved-place-search { grid-row: 3; }
-
-  .map-list-manager .place-list-detail .saved-place-list.saved-place-collection {
-    grid-row: 4;
-    min-height: 0;
-    height: 100%;
-    overflow-y: auto;
-  }
-
-  .map-list-manager .place-list-detail .list-pagination { grid-row: 5; }}
-/* Let grid rows size the collection body; a 100% child height would overlap pagination. */
-@media (min-width: 701px) {
-  .map-list-manager .place-list-overview .place-list-cards.place-list-collection,
-  .map-list-manager .place-list-detail .saved-place-list.saved-place-collection {
-    height: auto;
-    max-height: none;
-    align-self: stretch;
-    scrollbar-width: thin;
-    scrollbar-color: #b9c9dc transparent;
-  }
-
-  .map-list-manager .place-list-overview .place-list-cards.place-list-collection::-webkit-scrollbar,
-  .map-list-manager .place-list-detail .saved-place-list.saved-place-collection::-webkit-scrollbar {
-    display: block;
-    width: 6px;
-  }
-
-  .map-list-manager .place-list-overview .place-list-cards.place-list-collection::-webkit-scrollbar-thumb,
-  .map-list-manager .place-list-detail .saved-place-list.saved-place-collection::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: #b9c9dc;
-  }}
-/* The desktop overlay keeps the mobile-content wrapper, so it must participate in height calculation. */
-@media (min-width: 701px) {
-
-  .map-list-manager > .mobile-sheet-content > .saved-places-panel {
-    min-height: 0;
-    height: 100%;
-    flex: 1 1 auto;
-  }}
-.content-loading-saved-places { min-height:180px; }
-.saved-place-focus { display:block; min-width:0; flex:1; padding:0; border:0; color:inherit; background:transparent; text-align:left; cursor:pointer; }
-.saved-place-focus:focus-visible { outline:2px solid color-mix(in srgb,var(--list-color,#2563eb) 65%,transparent); outline-offset:3px; border-radius:4px; }
 
 /* At peek, a vertical gesture belongs to the sheet even when it begins in a nested list. */
 @media (max-width: 700px) {
@@ -731,91 +170,6 @@
     overflow-y: hidden;
     overscroll-behavior-y: none;
     touch-action: none;
-  }}
-
-.planner-panel .planner-content-page.map-list-manager .saved-places-panel {
-  min-height:250px;
-}
-
-.planner-panel .saved-places-toggle {
-  display:none;
-  align-items:center;
-  gap:4px;
-  padding:5px 7px;
-  border:1px solid #d6e4f4;
-  border-radius:8px;
-  color:#41627f;
-  background:#f8fbff;
-  font-size:.64rem;
-  font-weight:800;
-  line-height:1;
-}
-
-.planner-panel .saved-places-toggle:hover {
-  border-color:#a8c8ee;
-  color:#2563eb;
-  background:#eef5ff;
-}
-
-.planner-panel .saved-places-toggle svg { width:15px; height:15px; }
-
-@media (max-width:700px) {
-
-  .planner-panel.mobile-sheet-panel .planner-content-page-lists .saved-place-list.saved-place-collection {
-    padding-bottom:20px;
-  }
-
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .saved-places-panel {
-    height:auto;
-    min-height:0;
-  }
-
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-overview .list-close-button {
-    display:grid;
-  }}
-
-/* Every mobile list view owns a bounded scroll body.  Without this explicit
-   flex chain, the saved-list workspace expands to its content and the sheet's
-   hidden overflow clips it instead of allowing the intended inner list/form
-   to scroll. */
-@media (max-width:700px) {
-
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager > .saved-places-panel,
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-overview,
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-detail,
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-editor-screen {
-    min-height:0;
-    height:100%;
-    flex:1 1 auto;
-  }
-
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-overview .place-list-cards,
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .place-list-detail .saved-place-list,
-  .planner-panel.mobile-sheet-panel .planner-content-page.map-list-manager .list-editor-screen-form {
-    min-height:0;
-    flex:1 1 auto;
-    overflow-y:auto;
-    overscroll-behavior-y:contain;
-  }}
-
-@media (min-width:701px) {
-
-  .planner-panel .saved-places-toggle { display:none; }}
-
-.map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action {
-  width:30px;
-  min-width:30px;
-  justify-content:center;
-  padding:0;
-}
-
-@media (max-width:700px) {
-
-  .map-list-manager .place-list-detail .saved-place-collection .saved-place-add-action {
-    width:30px;
-    min-width:30px;
-    justify-content:center;
-    padding:0;
   }}
 
 /* Search rows use the same icon-only add/remove control as saved-place details. */
@@ -829,4 +183,329 @@
   color:#078443;
   background:#f3fcf6;
 }
-.map-list-manager .place-list-overview .place-list-cards.place-list-collection { border-top: 0; }
+
+/* Saved places use the planner's sheet, with one scrollable collection. */
+.rf-sheet .rf-scroll.rf-saved {
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: auto;
+  container: saved / inline-size;
+}
+
+.rf-library, .library-detail, .library-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.rf-saved .rf-library:focus-visible, .rf-library .library-rows:focus-visible { outline: none; }
+.library-detail, .library-editor, .library-rows { animation: library-in var(--motion); }
+@keyframes library-in {
+  from { opacity: .35; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.library-bar, .library-options-bar, .library-field-title, .library-pagination, .library-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.library-bar { padding-bottom: 10px; }
+.library-bar h2 { flex: 1; min-width: 0; }
+.rf-library .library-bar h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 700; }
+.rf-library .library-editor .library-bar h2 { font-size: 20px; }
+.library-bar h2 > span { color: var(--blue); margin-left: 3px; }
+.rf-planner .library-icon { width: var(--target); padding: 0; }
+.library-bar .library-icon:first-child { margin-left: -10px; }
+
+.rf-planner .library-new { padding: 0 10px; gap: 4px; font-size: 15px; color: var(--blue); }
+.rf-library > .library-bar .library-new { background: var(--tint); }
+.library-mark { width: 44px; height: 44px; }
+.rf-library .library-title {
+  padding: 0;
+  gap: 10px;
+  font-size: 18px;
+  color: var(--navy);
+  line-height: 1.4;
+  font-weight: 700;
+  text-align: left;
+}
+.library-title .library-mark { width: 32px; height: 32px; }
+.library-rows, .library-editor-body, .library-dialog-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cad6e7 transparent;
+}
+.library-rows { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border); }
+.library-rows > li + li, .library-option + .library-option { border-top: 1px solid var(--border); }
+.rf-library .library-collection, .library-dialog .library-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  width: 100%;
+  min-height: 84px;
+  padding: 16px 2px;
+  text-align: left;
+  color: var(--navy);
+}
+.library-shelf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  column-gap: 20px;
+  border-top: none;
+}
+.library-shelf > li + li { border-top: 0; }
+.library-shelf > li:nth-child(n+3) { border-top: 1px solid var(--border); }
+.rf-library .library-shelf .library-collection {
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  padding: 16px 4px;
+  align-content: start;
+}
+.library-collection .library-copy { grid-area: 2 / 1 / 3 / -1; }
+.library-collection .library-mark { width: 52px; height: 52px; }
+.library-collection .library-count b { font-size: 19px; }
+.library-copy { display: grid; min-width: 0; gap: 4px; }
+.library-copy strong, .library-option strong {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -.025em;
+}
+.library-count, .library-copy time, .library-copy > span {
+  font-size: var(--caption);
+  color: var(--secondary);
+  font-weight: 400;
+  line-height: 1.55;
+}
+.library-count { white-space: nowrap; }
+.library-count b { margin-right: 2px; color: var(--navy); font-weight: 650; font-size: 17px; }
+.library-pagination {
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+/* The left number follows the marker, including when searching or paging. */
+.library-search, .library-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--secondary);
+  gap: 10px;
+  padding: 2px 14px;
+  margin-bottom: 10px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.library-search:focus-within, .library-name:focus-within { box-shadow: inset 0 0 0 2px var(--routefit-sky); }
+.library-search > span { white-space: nowrap; font-size: var(--caption); font-weight: 600; }
+.library-search + .library-rows { border: 0; }
+.rf-planner :is(.library-search, .library-name) input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  background: transparent;
+  color: var(--navy);
+  padding: 5px 0;
+  font-size: 16px;
+  outline: none;
+  border: none;
+}
+.library-search input::placeholder, .library-name input::placeholder { color: #627390; font-size: 15px; }
+.library-place { display: flex; align-items: center; gap: 4px; padding-block: 7px; }
+.library-place[aria-current] { background: color-mix(in srgb, var(--list-color) 6%, white); }
+.rf-library .library-focus {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  justify-content: start;
+  text-align: left;
+  color: var(--navy);
+  padding: 10px 4px 10px 0;
+}
+.rf-library .library-focus:disabled { opacity: 1; cursor: default; }
+.library-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  background: var(--list-color);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+}
+.library-copy .library-located { display: flex; align-items: center; gap: 4px; color: var(--routefit-blue-deep); font-weight: 600; }
+.rf-library .library-route {
+  font-size: 14px;
+  gap: 3px;
+  color: var(--blue);
+  background: var(--tint);
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.rf-library .library-route[aria-pressed=true] {
+  color: #076a60;
+  background: color-mix(in srgb, var(--routefit-mint) 12%, white);
+}
+
+.rf-library .library-delete { color: var(--danger); margin-top: 24px; font-size: 15px; }
+.rf-library .library-trash:enabled:hover, .rf-library .library-delete:enabled:hover { color: #ba2727; background: #fff4f4; }
+
+/* The editor shares the same name/marker preview in both entry points. */
+.library-editor-body { padding-block: 18px; }
+.library-field-title { justify-content: space-between; margin-bottom: 10px; }
+.library-field-title span { color: var(--secondary); font-size: var(--caption); }
+.rf-planner .library-field-title label, .library-colors legend { margin: 0; font-size: 15px; font-weight: 650; color: var(--navy); }
+.library-name { padding: 8px 14px; }
+.library-name .library-mark { width: 34px; height: 34px; }
+.library-name input { font-weight: 600; }
+.library-colors { padding: 0; margin: 26px 0 0; min-width: 0; border: 0; }
+.library-colors > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+.library-colors button span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  place-items: center;
+  background: currentColor;
+  transition: box-shadow var(--motion);
+}
+.library-colors button svg { color: white; }
+.library-colors button[aria-pressed=true] span { box-shadow: 0 0 0 3px white, 0 0 0 5px currentColor; }
+.library-empty {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 6px;
+  color: var(--secondary);
+  font-size: var(--caption);
+  gap: 7px;
+}
+.library-empty .library-mark, .library-login .library-mark { width: 76px; height: 76px; margin-bottom: 12px; }
+.library-empty strong, .library-login strong { font-size: 17px; color: var(--navy); font-weight: 700; }
+.library-empty .library-primary { margin-top: 14px; }
+.library-footer { padding-block: 14px; }
+.library-footer > button { flex: 1; }
+.rf-planner .library-primary, .rf-planner .library-quiet {
+  padding: 10px 20px;
+  min-height: 50px;
+  background: var(--blue);
+  color: white;
+  font-size: 16px;
+  border-radius: 13px;
+}
+.rf-planner .library-primary:enabled:hover { color: white; background: var(--routefit-blue-deep); }
+.rf-planner .library-primary:disabled { color: #60708a; background: #edf1f6; opacity: 1; }
+.rf-planner .library-quiet { color: var(--secondary); background: var(--soft); }
+.rf-planner .library-primary.library-danger { background: #c52c36; }
+.rf-planner .library-primary.library-danger:enabled:hover { background: #a31f2d; }
+
+/* Native modal focus containment, independent of the map and sheet. */
+.library-dialog {
+  --inset: 24px;
+  width: min(440px, calc(100% - 36px));
+  max-height: min(700px, calc(100dvh - 48px));
+  margin: auto;
+  padding: 0;
+  color: var(--navy);
+  border: none;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 18px 72px #142a512b;
+  overflow: hidden;
+}
+.library-dialog[open] { display: flex; flex-direction: column; animation: library-in var(--motion); }
+.library-dialog::backdrop { background: #11234066; }
+.library-dialog > .library-bar { padding: 14px var(--inset) 10px; }
+.library-dialog .library-bar h2 { font-size: 21px; }
+.library-dialog :is(.library-dialog-body, .library-editor-body, .library-footer, .library-error) { padding-inline: var(--inset); }
+.library-dialog .library-footer { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.library-dialog .library-editor { height: auto; }
+.library-dialog .library-error { color: var(--danger); font-size: 14px; }
+.library-target {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 8px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.library-options-bar { padding-block: 8px; justify-content: space-between; font-size: 14px; color: var(--secondary); font-weight: 600; }
+
+.library-dialog .library-option { gap: 12px; padding: 12px 2px; min-height: 66px; border-radius: 0; }
+.library-option .library-mark { width: 34px; height: 34px; }
+.library-check {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1.5px solid #a1b1ca;
+  border-radius: 7px;
+  transition: background-color var(--motion);
+}
+.library-option[aria-checked=true] .library-check { background: var(--blue); color: white; border-color: var(--blue); }
+.library-option[aria-checked=true] strong { color: var(--routefit-blue-deep); }
+.library-login { display: flex; flex-direction: column; text-align: center; padding-block: 12px 24px; }
+.library-login .library-mark { align-self: center; }
+.library-login p { margin: 10px 0 22px; font-size: 15px; line-height: 1.7; color: var(--secondary); }
+.library-login img { padding: 3px; background: white; border-radius: 50%; }
+.library-login small { font-size: 13px; color: var(--secondary); margin-top: 12px; }
+.library-login > button { flex: none; }
+
+@container saved (min-width: 580px) {
+  .rf-library .library-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; }
+  .library-shelf > li:nth-child(3) { border: 0; }
+  .rf-library .library-colors > div { grid-template-columns: repeat(8, 1fr); }
+}
+@container saved (max-width: 340px) {
+  .rf-library .library-shelf { column-gap: 12px; }
+  .rf-library .library-bar { gap: 4px; }
+  .rf-library .library-focus { gap: 8px; }
+  .rf-library .library-route { padding-inline: 7px; }
+  .rf-library .library-place { gap: 1px; }
+}
+@media (max-width: 600px) {
+  .library-dialog {
+    --inset: 20px;
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: min(86dvh, var(--mobile-visual-viewport-height, 100dvh));
+    border-radius: 22px 22px 0 0;
+  }
+}
+@media (max-height: 540px) {
+  .rf-saved .rf-library, .rf-saved .library-detail, .rf-saved .library-editor { height: auto; }
+  .rf-saved :is(.library-rows, .library-editor-body) { overflow: visible; }
+  .library-dialog { max-height: calc(100dvh - 12px); }
+}
+@media (max-width: 900px) {
+  .rf-peek .library-detail:has(.library-place[aria-current]) :is(.library-search, .library-pagination, .library-place:not([aria-current])) {
+    display: none;
+  }
+  .rf-peek .library-place[aria-current] { border: 0; background: transparent; }
+  .rf-peek .library-detail:has(.library-place[aria-current]) .library-rows { border-top: 1px solid var(--border); }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .rf-peek .library-detail:has(.library-place[aria-current]) .library-bar { display: none; }
+  .rf-peek .library-place[aria-current] { padding-block: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-library, .library-dialog { --motion: 0s; }
+  .rf-library *, .library-dialog[open] { animation: none; }
+}
