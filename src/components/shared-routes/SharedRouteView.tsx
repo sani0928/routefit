@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { clockTime, parseDeparture, routeSchedule } from "@/lib/route-schedule";
+import { useEffect, useMemo, useState } from "react";
 import { Clock3, ListOrdered, Route } from "lucide-react";
 import { isSharedCurrentLocation, type SharedRouteSnapshot } from "@/features/shared-routes/types";
 import type { TrafficCongestion } from "@/features/route-optimization/types/route.types";
@@ -36,6 +37,14 @@ const trafficTone = (sections: SharedRouteSnapshot["result"]["segments"][number]
 type SharedRouteTab = "stops" | "segments";
 
 export function SharedRouteView({ snapshot, expiresAt }: { snapshot: SharedRouteSnapshot; expiresAt: string }) {
+  const [departure, setDeparture] = useState<string | null>(null);
+  useEffect(() => {
+    const readTime = () => setDeparture(parseDeparture(new URLSearchParams(window.location.hash.slice(1)).get("departure")));
+    readTime();
+    window.addEventListener("hashchange", readTime);
+    return () => window.removeEventListener("hashchange", readTime);
+  }, []);
+  const schedule = routeSchedule(snapshot.result, departure);
   const [activeTab, setActiveTab] = useState<SharedRouteTab>("stops");
   const [selectedSegmentIndex, setSelectedSegmentIndex] = useState<number | null>(null);
   const [focusedPlaceIndex, setFocusedPlaceIndex] = useState<number | null>(null);
@@ -60,12 +69,13 @@ export function SharedRouteView({ snapshot, expiresAt }: { snapshot: SharedRoute
           <dl>
             <div><dt>총 이동 거리</dt><dd>{formatDistance(snapshot.result.summary.totalDistanceMeters)}</dd></div>
             <div><dt>예상 통행료</dt><dd>{snapshot.result.summary.totalTollFare.toLocaleString()}원</dd></div>
-            <div><dt>방문 장소</dt><dd>{snapshot.result.orderedPlaces.length}곳</dd></div>
+            <div><dt>방문 장소</dt><dd>{snapshot.result.orderedPlaces.length - Number(snapshot.returnToStart)}곳</dd></div>
           </dl>
         </section>
 
+        <p className="rf-shared-times">{clockTime(schedule.start)} 출발 → {clockTime(schedule.end)} 도착 예정</p>
         <div className="shared-route-result-tabs" role="tablist" aria-label="공유 동선 정보 보기">
-          <button type="button" role="tab" id="shared-route-stops-tab" aria-controls="shared-route-stops-panel" aria-selected={activeTab === "stops"} className={activeTab === "stops" ? "is-active" : ""} onClick={() => { setActiveTab("stops"); setSelectedSegmentIndex(null); }}><ListOrdered aria-hidden="true" />방문 순서</button>
+          <button type="button" role="tab" id="shared-route-stops-tab" aria-controls="shared-route-stops-panel" aria-selected={activeTab === "stops"} className={activeTab === "stops" ? "is-active" : ""} onClick={() => { setActiveTab("stops"); setSelectedSegmentIndex(null); setFocusedPlaceIndex(null); }}><ListOrdered aria-hidden="true" />방문 순서</button>
           <button type="button" role="tab" id="shared-route-segments-tab" aria-controls="shared-route-segments-panel" aria-selected={activeTab === "segments"} className={activeTab === "segments" ? "is-active" : ""} onClick={() => setActiveTab("segments")}><Route aria-hidden="true" />구간 상세</button>
         </div>
 
@@ -75,8 +85,8 @@ export function SharedRouteView({ snapshot, expiresAt }: { snapshot: SharedRoute
             {snapshot.result.orderedPlaces.map((place, index) => <li key={`${place.id}-${index}`}>
               <button type="button" onClick={() => { setSelectedSegmentIndex(null); setFocusedPlaceIndex(index); }} aria-label={`${isSharedCurrentLocation(place) ? "현재 위치" : place.name} 중심으로 지도 보기`}>
               <span className="shared-route-stop-number" style={{ "--route-color": routeColor(index) } as React.CSSProperties}>{index + 1}</span>
-              <div><strong>{isSharedCurrentLocation(place) ? "현재 위치" : place.name}</strong>{!isSharedCurrentLocation(place) && place.address && <small>{place.address}</small>}</div>
-              {Boolean(place.stayDurationMinutes) && <em className="shared-route-stop-stay"><span>머무는 시간</span><b>{place.stayDurationMinutes}분</b></em>}
+              <div><small>{clockTime(schedule.arrivals[index])}</small><strong>{isSharedCurrentLocation(place) ? "현재 위치" : place.name}</strong>{!isSharedCurrentLocation(place) && place.address && <small>{place.address}</small>}</div>
+              {index > 0 && index < snapshot.result.orderedPlaces.length - 1 && Boolean(place.stayDurationMinutes) && <em className="shared-route-stop-stay"><span>머무는 시간</span><b>{place.stayDurationMinutes}분</b></em>}
               </button>
             </li>)}
           </ol>

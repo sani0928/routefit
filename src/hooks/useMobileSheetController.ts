@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import {
+  SHEET_QUERY as MOBILE_QUERY,
   clampMobileSheetHeight,
   getMobileSheetStageHeights,
   getNearestMobileSheetState,
@@ -24,7 +25,7 @@ type MobileSheetDrag = {
   claimed: boolean;
 };
 
-const MOBILE_QUERY = "(max-width: 700px)";
+
 const DRAG_CLAIM_DISTANCE = 10;
 const DRAG_COMMIT_DISTANCE = 42;
 const HANDLE_TAP_DISTANCE = 18;
@@ -48,8 +49,8 @@ function getIosStandaloneScreenHeight() {
 function getSheetStageHeights() {
   const root = document.documentElement;
   const layoutViewportHeight = Number.parseFloat(root.style.getPropertyValue("--mobile-layout-viewport-height")) || window.innerHeight;
-  const navHeight = document.querySelector<HTMLElement>(".mobile-bottom-nav")?.getBoundingClientRect().height ?? 64;
-  return getMobileSheetStageHeights(layoutViewportHeight, navHeight);
+  const navHeight = document.querySelector<HTMLElement>(".rf-header")?.getBoundingClientRect().height ?? 64;
+  return getMobileSheetStageHeights(layoutViewportHeight, navHeight, window.innerWidth);
 }
 
 function clampSheetHeight(height: number) {
@@ -89,7 +90,7 @@ function findScrollableAncestors(target: EventTarget | null, sheet: HTMLElement)
 
 export function useMobileSheetController(initialTab: MobileTab = "places") {
   const [mobileTab, setMobileTab] = useState<MobileTab>(initialTab);
-  const [mobileSheetState, setMobileSheetState] = useState<MobileSheetState>("collapsed");
+  const [mobileSheetState, setMobileSheetState] = useState<MobileSheetState>("peek");
   const [mobileSheetDragging, setMobileSheetDragging] = useState(false);
   const dragRef = useRef<MobileSheetDrag | null>(null);
   const dragPreviewClearFrameRef = useRef<number | null>(null);
@@ -126,7 +127,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       return;
     }
 
-    const sheet = activeElement.closest<HTMLElement>(".planner-panel.mobile-sheet-panel, .result-panel.mobile-sheet-panel, .map-list-manager");
+    const sheet = activeElement.closest<HTMLElement>(".rf-sheet");
     if (!sheet) {
       pendingSearchFocusRef.current = false;
       return;
@@ -148,7 +149,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       searchFocusScrollTimerRef.current = null;
       if (document.activeElement !== activeElement) return;
 
-      const content = sheet.querySelector<HTMLElement>(".mobile-sheet-content");
+      const content = sheet.querySelector<HTMLElement>(".rf-scroll");
       if (!content) return;
 
       const nextInputRect = activeElement.getBoundingClientRect();
@@ -182,7 +183,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       if (!target.isConnected) return;
       target.focus({ preventScroll: true });
     };
-    const sheet = target.closest<HTMLElement>(".planner-panel.mobile-sheet-panel, .result-panel.mobile-sheet-panel, .map-list-manager");
+    const sheet = target.closest<HTMLElement>(".rf-sheet");
     const onTransitionEnd = (event: TransitionEvent) => {
       if (event.target === sheet && event.propertyName === "height") focusTarget();
     };
@@ -204,7 +205,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       const target = event.target;
       if (!isTextInputTarget(target) || !(target instanceof HTMLElement)) return;
       const input = target.closest<HTMLElement>("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]");
-      const sheet = input?.closest(".planner-panel.mobile-sheet-panel, .result-panel.mobile-sheet-panel, .map-list-manager");
+      const sheet = input?.closest(".rf-sheet");
       if (!input || !sheet) return;
 
       // Do not let iOS focus the field while it is still moving the peek sheet.
@@ -291,8 +292,8 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     const preventNestedScroll = (event: TouchEvent) => {
       const drag = dragRef.current;
       if (!drag || drag.inputSource !== "touch" || event.touches.length !== 1 || !event.cancelable) return;
-      if (!(event.target instanceof Element) || !event.target.closest(".mobile-sheet-panel, .map-list-manager")) return;
-      if (event.target.closest(".drag-handle:not(.placeholder):not(.disabled)")) return;
+      if (!(event.target instanceof Element) || !event.target.closest(".rf-sheet")) return;
+      if (event.target.closest(".rf-grip")) return;
 
       const touch = Array.from(event.touches).find((item) => item.identifier === drag.pointerId);
       if (!touch) return;
@@ -344,13 +345,16 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       ));
       const viewportChanged = stableViewportRef.current.width !== width;
 
-      if (viewportChanged || layoutViewportHeight > stableViewportRef.current.height) {
+      // A shorter window at the same width is also a real resize. Only retain
+      // the pre-keyboard height while a field can actually open the keyboard.
+      const editing = isTextInputTarget(document.activeElement);
+      if (!editing || viewportChanged || layoutViewportHeight > stableViewportRef.current.height) {
         stableViewportRef.current = { width, height: layoutViewportHeight };
       }
 
       const layoutHeight = stableViewportRef.current.height || layoutViewportHeight;
       const keyboardHeight = Math.max(0, layoutHeight - visibleHeight);
-      const keyboardOpen = keyboardHeight >= KEYBOARD_OPEN_THRESHOLD;
+      const keyboardOpen = editing && keyboardHeight >= KEYBOARD_OPEN_THRESHOLD;
       root.style.setProperty("--mobile-visual-viewport-height", `${visibleHeight}px`);
       root.style.setProperty("--mobile-layout-viewport-height", `${layoutHeight}px`);
       root.toggleAttribute("data-mobile-keyboard-open", keyboardOpen);
@@ -362,6 +366,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     visualViewport?.addEventListener("scroll", syncVisibleViewport);
     window.addEventListener("resize", syncVisibleViewport);
     document.addEventListener("focusin", syncVisibleViewport);
+    document.addEventListener("focusout", syncVisibleViewport);
     if ("addEventListener" in mediaQuery) mediaQuery.addEventListener("change", syncVisibleViewport);
     else legacyMediaQuery.addListener(syncVisibleViewport);
 
@@ -370,6 +375,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       visualViewport?.removeEventListener("scroll", syncVisibleViewport);
       window.removeEventListener("resize", syncVisibleViewport);
       document.removeEventListener("focusin", syncVisibleViewport);
+      document.removeEventListener("focusout", syncVisibleViewport);
       if ("removeEventListener" in mediaQuery) mediaQuery.removeEventListener("change", syncVisibleViewport);
       else legacyMediaQuery.removeListener(syncVisibleViewport);
       root.style.removeProperty("--mobile-visual-viewport-height");
@@ -421,7 +427,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
   }, []);
 
   const beginDrag = useCallback((input: Omit<MobileSheetDrag, "claimed" | "scrollContainers" | "startHeight"> & { target: EventTarget | null; sheet: HTMLElement }) => {
-    if (!isMobileViewport()) return;
+    if (!isMobileViewport() || (input.target instanceof Element && input.target.closest(".rf-grip, .search-results, .recent-searches"))) return;
     if (document.documentElement.hasAttribute("data-mobile-keyboard-open")) return;
     if (!input.fromHandle && input.sheetState !== "peek" && isInteractiveTarget(input.target)) return;
 
@@ -527,7 +533,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
       inputSource: "pointer",
       fromHandle: true,
       target: event.target,
-      sheet: event.currentTarget.closest(".mobile-sheet-panel, .map-list-manager") ?? event.currentTarget,
+      sheet: event.currentTarget.closest(".rf-sheet") ?? event.currentTarget,
     });
   }, [beginDrag, mobileSheetState]);
 
@@ -538,7 +544,7 @@ export function useMobileSheetController(initialTab: MobileTab = "places") {
     // native touch action. Do not register that touch as a sheet drag.
     if (isTextInputTarget(event.target)) return;
     const touch = event.touches[0];
-    const fromHandle = event.target instanceof Element && Boolean(event.target.closest(".mobile-sheet-handle"));
+    const fromHandle = event.target instanceof Element && Boolean(event.target.closest(".rf-handle"));
     beginDrag({
       startX: touch.clientX,
       startY: touch.clientY,

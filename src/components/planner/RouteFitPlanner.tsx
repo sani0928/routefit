@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ChevronDown, List, MapPin, Waypoints } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronUp, CircleHelp, LocateFixed, Route, Waypoints } from "lucide-react";
 import { MapView } from "@/components/map/MapView";
 import { MemberHeader } from "@/components/member/MemberHeader";
 import { LoginIntroDialog } from "@/components/member/LoginIntroDialog";
@@ -10,7 +10,10 @@ import { SavedPlacesPanel } from "@/components/member/SavedPlacesPanel";
 import { LocationSearch } from "@/components/route-planner/LocationSearch";
 import { SearchResultsSheet } from "@/components/route-planner/SearchResultsSheet";
 import { PlaceList } from "@/components/route-planner/PlaceList";
-import { RouteSummary } from "@/components/route-planner/RouteSummary";
+import { StayDialog } from "@/components/route-planner/StayDialog";
+import { SHEET_QUERY } from "@/lib/mobile-sheet";
+import { canStay, roadKey, routeSchedule, syncStays } from "@/lib/route-schedule";
+import { CalculationStatus, RouteSummary } from "@/components/route-planner/RouteSummary";
 import type { MemberPlaceList, MemberState, SavedPlace } from "@/features/member/types";
 import type { FixedVisitOrder, OptimizationResponse, Place } from "@/features/route-optimization/types/route.types";
 import { notify } from "@/lib/notify";
@@ -23,13 +26,12 @@ import { useRouteSharing } from "@/hooks/useRouteSharing";
 import type { PlaceSearchResult } from "@/features/place-search/types";
 
 type PlaceInput = Omit<Place, "id" | "type">;
-type MobileTab = "places" | "lists" | "results";
-type MobileSheetState = "collapsed" | "peek" | "expanded";
 type AddPlaceResult = { added: boolean; message?: string };
 
 type LocationCoordinates = Pick<Place, "latitude" | "longitude">;
 const CURRENT_LOCATION_RECALCULATE_DISTANCE_METERS = 150;
 const newId = () => crypto.randomUUID();
+const NO_SEGMENTS: OptimizationResponse["segments"] = [];
 const GUEST_WORKSPACE_KEY = "routefit-guest-workspace";
 
 type WorkspaceSnapshot = {
@@ -96,7 +98,7 @@ type MobileSheetHandleProps = {
 function MobileSheetHandle({ expanded, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onStep }: MobileSheetHandleProps) {
   return <button
     type="button"
-    className="mobile-sheet-handle"
+    className="rf-handle"
     aria-label="콘텐츠 패널 높이 조절"
     aria-expanded={expanded}
     onPointerDown={(event) => { event.stopPropagation(); onPointerDown(event); }}
@@ -118,6 +120,12 @@ export function RouteFitPlanner() {
   const { isSharingRoute, setIsSharingRoute, shareDialogUrl, setShareDialogUrl } = useRouteSharing();
   const { member, setMember, memberStateReady, setMemberStateReady, workspaceRestored, setWorkspaceRestored, listManagerOpen, setListManagerOpen, selectedListId, setSelectedListId, focusedSavedPlace, setFocusedSavedPlace, focusedSavedPlaceRequest, setFocusedSavedPlaceRequest, savedPlacesByListId, setSavedPlacesByListId, saveTarget, setSaveTarget } = usePlaceLists();
   const { searchQuery, setSearchQuery, searchMapResults, setSearchMapResults, searchResultSort, setSearchResultSort, searchCurrentLocation, setSearchCurrentLocation, searchCurrentLocationLocating, setSearchCurrentLocationLocating, mapCenter, setMapCenter, searchMapCenter, setSearchMapCenter, searchMapCenterRequest, setSearchMapCenterRequest, hasVisibleSearchResult, setHasVisibleSearchResult, isSearchResultsLoading, setSearchResultsLoading, isSearchViewportSettling, setSearchViewportSettling, searchResultsFocusRequest, setSearchResultsFocusRequest, focusedSearchResult, setFocusedSearchResult, focusedSearchResultRequest, setFocusedSearchResultRequest, searchCurrentLocationRequestRef } = usePlaceSearch();
+  const [mapReady, setMapReady] = useState(false);
+  const shareDialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (shareDialogUrl) shareDialogRef.current?.showModal(); }, [shareDialogUrl]);
+  const [stayId, setStayId] = useState<string | null>(null);
+  const [searchReset, setSearchReset] = useState(0);
+  const [departure, setDeparture] = useState<string | null>(null);
   const [currentLocationLocating, setCurrentLocationLocating] = useState(false);
   const [focusedRoutePlace, setFocusedRoutePlace] = useState<LocationCoordinates | null>(null);
   const [focusedRoutePlaceRequest, setFocusedRoutePlaceRequest] = useState(0);
@@ -134,9 +142,7 @@ export function RouteFitPlanner() {
     mobileSheetDragging,
     setMobileTab,
     setMobileSheetState,
-    selectMobileTab,
     prepareSearchFocus,
-    prepareSheetInputFocus,
     stepMobileSheet,
     sheetGestureHandlers,
     handlePointerHandlers,
@@ -163,35 +169,11 @@ export function RouteFitPlanner() {
     if (saveTarget.savedListIds) return saveTarget.savedListIds;
     return member.placeLists.filter((list) => (savedPlacesByListId[list.id] ?? []).some((place) => place.providerId === saveTarget.providerId)).map((list) => list.id);
   }, [member.placeLists, saveTarget, savedPlacesByListId]);
-  const triggerMobileNavigationHaptic = useCallback(() => {
-    navigator.vibrate?.(65);
-  }, []);
-
-  const isMobileNavigationTabActive = (tab: MobileTab) => (
-    tab === "lists"
-      ? mobileTab === "places" && listManagerOpen
-      : tab === "places"
-        ? mobileTab === "places" && !listManagerOpen
-        : mobileTab === "results"
-  );
-
-  const getMobileNavigationIcon = (tab: MobileTab) => {
-    const primaryIcon = tab === "places"
-      ? <MapPin className="mobile-navigation-primary-icon" size={20} />
-      : tab === "lists"
-        ? <List className="mobile-navigation-primary-icon" size={20} />
-        : <Waypoints className="mobile-navigation-primary-icon" size={20} />;
-
-    return <span className={`mobile-navigation-icon${isMobileNavigationTabActive(tab) ? " is-toggle" : ""}`} aria-hidden="true">
-      {primaryIcon}
-      <ChevronDown className="mobile-navigation-toggle-chevron" size={20} />
-    </span>;
-  };
-
-  const getMobileNavigationActionLabel = (tab: MobileTab, label: string) => {
-    if (!isMobileNavigationTabActive(tab)) return label;
-    return `${label}, 다시 누르면 패널 ${mobileSheetState === "expanded" ? "낮추기" : "높이기"}`;
-  };
+  const fresh = Boolean(result && !routeNeedsRecalculation &&
+    resultSnapshot?.roadKey === roadKey({ places, returnToStart, fixedVisitOrders }));
+  const showResult = mobileTab === "results" && !!result && !isRouteCalculationInProgress;
+  const stayPlace = stayId && canStay(places, returnToStart, stayId) && (!showResult || fresh)
+    ? places.find(place => place.id === stayId) : undefined;
 
   const loadMember = useCallback(async () => {
     try {
@@ -354,7 +336,7 @@ export function RouteFitPlanner() {
     return () => document.removeEventListener("visibilitychange", flushWorkspace);
   }, [memberStateReady, member.authenticated, workspaceRestored, returnToStart, places, fixedVisitOrders, persistWorkspace]);
   useEffect(() => {
-    const next = fixedVisitOrders.flatMap((fixed) => isFixedOrderValid(fixed, places)
+    const next = fixedVisitOrders.flatMap((fixed) => isFixedOrderValid(fixed, places) && (returnToStart || places.at(-1)?.id !== fixed.placeId)
       ? [{ ...fixed, visitOrder: places.findIndex((place) => place.id === fixed.placeId) + 1 }]
       : []);
 
@@ -364,7 +346,7 @@ export function RouteFitPlanner() {
     if (JSON.stringify(next) !== JSON.stringify(fixedVisitOrders)) {
       setFixedVisitOrders(next);
     }
-  }, [places, fixedVisitOrders]);
+  }, [places, fixedVisitOrders, returnToStart]);
   useEffect(() => {
     if (!listManagerOpen || !selectedListId || savedPlacesByListId[selectedListId]) return;
     let cancelled = false;
@@ -427,21 +409,20 @@ export function RouteFitPlanner() {
   }, [result]);
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (window.matchMedia("(max-width: 700px)").matches) closeMobileSheet();
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [aria-modal=true]")) return;
+      if (window.matchMedia(SHEET_QUERY).matches) closeMobileSheet();
       else if (listManagerOpen) closeListManager();
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [listManagerOpen]);
   const mapPlaces = useMemo(() => {
-    if (!result) return places;
+    if (!result || !showResult) return places;
     const ordered = result.orderedPlaces;
     return ordered.length > 1 && ordered[0].id === ordered.at(-1)?.id ? ordered.slice(0, -1) : ordered;
-  }, [places, result]);
-  const focusedMapPlace = listManagerOpen ? focusedSavedPlace : focusedRoutePlace;
+  }, [places, result, showResult]);
+  const focusedMapPlace = listManagerOpen ? focusedSavedPlace : showResult ? focusedRoutePlace : null;
   const focusedMapPlaceRequest = listManagerOpen ? focusedSavedPlaceRequest : focusedRoutePlaceRequest;
-  const focusedMapSheetId = listManagerOpen ? "mobile-lists-panel" : "mobile-results-panel";
   const markRouteStale = useCallback(() => {
     routeInputVersionRef.current += 1;
     if (!result) return;
@@ -462,10 +443,14 @@ export function RouteFitPlanner() {
       notify.info(message);
       return { added: false, message };
     }
+    if (showResult || mobileSheetState === "collapsed") {
+      setMobileTab("places");
+      setMobileSheetState("peek");
+    }
     setPlaces((current) => normalizePlaceRoles([...current, { ...input, id: newId(), type: "WAYPOINT", stayDurationMinutes: 0 }]));
     markRouteStale();
     return { added: true };
-  }, [places, markRouteStale]);
+  }, [places, markRouteStale, showResult, mobileSheetState]);
   const updateCurrentLocation = useCallback((input: PlaceInput) => {
     const calculatedCurrentLocation = calculatedCurrentLocationRef.current;
     if (!calculatedCurrentLocation || distanceInMeters(calculatedCurrentLocation, input) >= CURRENT_LOCATION_RECALCULATE_DISTANCE_METERS) {
@@ -499,9 +484,6 @@ export function RouteFitPlanner() {
     });
   }, [markRouteStale]);
 
-  const handleCurrentLocationTrackingChange = useCallback((locating: boolean) => {
-    setCurrentLocationLocating((current) => current === locating ? current : locating);
-  }, []);
 
   const toggleCurrentLocation = useCallback((): boolean => {
     if (currentLocationLocating) return false;
@@ -599,23 +581,35 @@ export function RouteFitPlanner() {
     markRouteStale();
   }
   function toggleFixedVisitOrder(placeId: string, visitOrder: number) {
+    if (fixedVisitOrders.length >= 13 && !fixedVisitOrders.some(f => f.placeId === placeId)) {
+      notify.info("방문 순서는 최대 13곳까지 고정할 수 있어요.");
+      return;
+    }
     setFixedVisitOrders((current) => current.some((fixed) => fixed.placeId === placeId) ? current.filter((fixed) => fixed.placeId !== placeId) : [...current.filter((fixed) => fixed.visitOrder !== visitOrder), { placeId, visitOrder }]);
     markRouteStale();
   }
   function setReturn(value: boolean) {
+    if (returnToStart === value) return;
     setReturnToStart(value);
     markRouteStale();
   }
   function removePlace(id: string) { if (places.some((place) => place.id === id && place.isCurrentLocation)) setCurrentLocationLocating(false); setPlaces((current) => normalizePlaceRoles(current.filter((place) => place.id !== id))); markRouteStale(); }
-  function setStayDuration(id: string, minutes: number) { setPlaces((current) => current.map((place) => place.id === id && !place.isCurrentLocation ? { ...place, stayDurationMinutes: minutes } : place)); markRouteStale(); }
+  function applyStay(minutes: number) {
+    if (!stayPlace || isRouteCalculationInProgress || isSharingRoute) return;
+    const next = places.map(place => place.id === stayPlace.id ? { ...place, stayDurationMinutes: minutes } : place);
+    setPlaces(next);
+    if (fresh && result) setResult(syncStays(result, next));
+    setStayId(null);
+  }
+
   async function optimize() {
     if (places.length < 2 || !start || isRouteCalculationInProgress || currentLocationLocating) return;
 
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      setMobileTab("results");
-      setMobileSheetState((current) => current === "collapsed" ? "peek" : current);
-      hideListManager();
-    }
+    const calculationInputVersion = routeInputVersionRef.current;
+    setMobileTab("places");
+    setMobileSheetState("peek");
+    hideListManager();
+    closeSearchResults();
 
     let calculationPlaces = places;
     let currentLocationWasRefreshed = false;
@@ -624,6 +618,10 @@ export function RouteFitPlanner() {
       try {
         const coordinates = await requestCurrentLocationCoordinates();
         const address = await resolveCurrentLocationAddress(coordinates);
+        if (routeInputVersionRef.current !== calculationInputVersion) {
+          setStatus("IDLE");
+          return;
+        }
         const refreshedCurrentLocation: Place = {
           ...currentLocation,
           name: "현재 위치",
@@ -672,10 +670,10 @@ export function RouteFitPlanner() {
       ? { latitude: calculationCurrentLocationPlace.latitude, longitude: calculationCurrentLocationPlace.longitude }
       : null;
     const calculationSnapshot: RouteResultSnapshot = {
+      roadKey: roadKey({ places: calculationPlaces, returnToStart, fixedVisitOrders }),
       returnToStart,
       fixedVisitOrders: fixedVisitOrders.map((fixed) => ({ ...fixed })),
     };
-    const calculationInputVersion = routeInputVersionRef.current;
     setStatus("BUILDING_MATRIX");
     try {
       const response = await fetch("/api/routes/optimize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start: calculationStart, waypoints, destination, returnToStart, fixedVisitOrders }) });
@@ -683,7 +681,11 @@ export function RouteFitPlanner() {
       const body = await response.json() as OptimizationResponse & { error?: { message?: string } };
       if (!response.ok) throw new Error(body.error?.message || "동선 계산에 실패했습니다.");
       setStatus("FETCHING_FINAL_ROUTE");
-      setResult(body);
+      setDeparture(null);
+      setResult(syncStays(body, calculationPlaces));
+      setMobileTab("results");
+      setMobileSheetState("peek");
+      setFitRouteRequest(current => current + 1);
       setResultSnapshot(calculationSnapshot);
       calculatedCurrentLocationRef.current = calculationCurrentLocation;
       setRouteNeedsRecalculation(routeInputVersionRef.current !== calculationInputVersion);
@@ -715,7 +717,7 @@ export function RouteFitPlanner() {
   }
 
   async function shareRoute() {
-    if (!result || routeNeedsRecalculation || isSharingRoute) return;
+    if (!result || !fresh || isSharingRoute) return;
     if (!member.authenticated) {
       setIsLoginIntroOpen(true);
       return;
@@ -735,7 +737,7 @@ export function RouteFitPlanner() {
       if (!response.ok || !body.url) throw new Error(body.error?.message || "공유 링크를 만들지 못했습니다.");
 
       await copySharedRouteLink(
-        body.url,
+        departure ? `${body.url}#departure=${departure}` : body.url,
         body.reused ? "기존 공유 링크를 다시 복사했습니다." : "공유 링크를 복사했습니다.",
       );
     } catch (error) {
@@ -870,7 +872,7 @@ export function RouteFitPlanner() {
       updateListCount(listId, -1);
       try {
         const response = await fetch(`/api/place-lists/${listId}/places?placeId=${savedPlace.id}`, { method: "DELETE" });
-        if (!response.ok) throw new Error("저장한 장소��삭제하지 못했습니다.");
+        if (!response.ok) throw new Error("저장한 장소를 삭제하지 못했습니다.");
         return "removed";
       } catch (error) {
         updateCachedPlaces(listId, (current) => [...current, savedPlace]);
@@ -940,19 +942,16 @@ export function RouteFitPlanner() {
   function closeListManager() { hideListManager(); setSelectedListId(null); }
 
   function openListManager() {
-    closeSearchResults();
-    setListManagerOpen(true);
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      setMobileTab("places");
-    }
-  }
-
-  function handleSavedPlacesOpen() {
     if (!member.authenticated) {
-      notify.info("회원 전용 기능입니다.");
+      setIsLoginIntroOpen(true);
       return;
     }
-    openListManager();
+    closeSearchResults();
+    setMobileTab("places");
+    setMobileSheetState("expanded");
+    setSelectedSegmentIndex(null);
+    setHoveredSegmentIndex(null);
+    setListManagerOpen(true);
   }
 
   function openSearchResults(query: string) {
@@ -967,7 +966,7 @@ export function RouteFitPlanner() {
     setSearchResultsLoading(true);
     setFocusedSearchResult(null);
     hideListManager();
-    if (window.matchMedia("(max-width: 700px)").matches) {
+    if (window.matchMedia(SHEET_QUERY).matches) {
       setMobileTab("places");
       setMobileSheetState("peek");
     }
@@ -983,7 +982,7 @@ export function RouteFitPlanner() {
     setHasVisibleSearchResult(true);
     setSearchResultsLoading(false);
     setFocusedSearchResult(null);
-    if (!preserveMobileSheetHeight && window.matchMedia("(max-width: 700px)").matches) setMobileSheetState("peek");
+    if (!preserveMobileSheetHeight && window.matchMedia(SHEET_QUERY).matches) setMobileSheetState("peek");
   }
 
   function isSearchResultAdded(place: PlaceSearchResult) {
@@ -993,19 +992,20 @@ export function RouteFitPlanner() {
   function focusSearchResult(place: PlaceSearchResult) {
     setFocusedSearchResult(place);
     setFocusedSearchResultRequest((current) => current + 1);
-    if (window.matchMedia("(max-width: 700px)").matches) setMobileSheetState("peek");
+    if (window.matchMedia(SHEET_QUERY).matches) setMobileSheetState("peek");
   }
 
   function focusSavedPlace(place: SavedPlace) {
     setFocusedSavedPlace(place);
     setFocusedSavedPlaceRequest((current) => current + 1);
-    if (window.matchMedia("(max-width: 700px)").matches) setMobileSheetState("peek");
+    if (window.matchMedia(SHEET_QUERY).matches) setMobileSheetState("peek");
   }
 
   function focusRoutePlaceOnMap(place: OptimizationResponse["orderedPlaces"][number]) {
+    setSelectedSegmentIndex(null);
     setFocusedRoutePlace({ latitude: place.latitude, longitude: place.longitude });
     setFocusedRoutePlaceRequest((current) => current + 1);
-    if (window.matchMedia("(max-width: 700px)").matches) {
+    if (window.matchMedia(SHEET_QUERY).matches) {
       setMobileTab("results");
       setMobileSheetState("peek");
     }
@@ -1013,57 +1013,38 @@ export function RouteFitPlanner() {
 
   function closeMobileSheet() {
     setMobileSheetState("collapsed");
-    setListManagerOpen(false);
     window.setTimeout(() => document.getElementById("mobile-map-focus")?.focus(), 0);
   }
 
-  function scrollMobileSheetToTop(tab: "places" | "results") {
-    if (!window.matchMedia("(max-width: 700px)").matches) return;
-
-    const panel = document.getElementById(tab === "results" ? "mobile-results-panel" : "mobile-places-panel");
-    if (!panel) return;
-
-    const scrollToTop = () => {
-      const scrollTargets = new Set<HTMLElement>([
-        panel,
-        ...panel.querySelectorAll<HTMLElement>(
-          ".mobile-sheet-content, .place-list-scroll, .saved-place-list, .place-list-cards, .list-editor-screen-form, .search-results-sheet-list",
-        ),
-      ]);
-
-      scrollTargets.forEach((target) => target.scrollTo({ top: 0, behavior: "smooth" }));
-    };
-
-    // Run after the tab change so a previously hidden sheet can reveal its
-    // top section even when peek mode has disabled touch scrolling.
-    window.requestAnimationFrame(scrollToTop);
+  function openEditor() {
+    setSearchReset(current => current + 1);
+    closeListManager();
+    closeSearchResults();
+    setSelectedSegmentIndex(null);
+    setHoveredSegmentIndex(null);
+    setFocusedRoutePlace(null);
+    setMobileTab("places");
+    setMobileSheetState(places.length ? "expanded" : "peek");
   }
 
-  function handleMobileTabSelect(nextTab: "places" | "lists" | "results") {
-    if (nextTab === "lists") {
-      if (listManagerOpen && mobileTab === "places") {
-        setMobileSheetState((current) => current === "peek" ? "expanded" : "peek");
-        return;
-      }
-      openListManager();
-      scrollMobileSheetToTop("places");
-      return;
-    }
-
-    const isChangingSheet = nextTab !== mobileTab || (nextTab === "places" && listManagerOpen);
-    selectMobileTab(nextTab);
-    hideListManager();
-    if (isChangingSheet) scrollMobileSheetToTop(nextTab);
+  function openResult() {
+    closeListManager();
+    closeSearchResults();
+    setMobileTab("results");
+    setMobileSheetState("peek");
+    setFitRouteRequest(current => current + 1);
   }
 
   function resetPlanner() {
     setCurrentLocationLocating(false);
     setPlaces([]);
     setFixedVisitOrders([]);
-    setResult(null);
+    clearRouteResult();
   }
 
   function clearRouteResult() {
+    openEditor();
+    setDeparture(null);
     setHoveredSegmentIndex(null);
     setSelectedSegmentIndex(null);
     setFocusedRoutePlace(null);
@@ -1074,40 +1055,19 @@ export function RouteFitPlanner() {
     calculatedCurrentLocationRef.current = null;
   }
 
-  function handleMapSegmentSelect(index: number) {
-    setHoveredSegmentIndex(null);
-    setSelectedSegmentIndex((current) => current === index ? null : index);
-
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      setMobileTab("results");
-      setMobileSheetState("peek");
-      hideListManager();
-    }
-
-    window.requestAnimationFrame(() => {
-      const resultPanel = document.getElementById("mobile-results-panel");
-      resultPanel?.scrollTo({ top: 0, behavior: "smooth" });
-      resultPanel?.querySelector<HTMLElement>(".mobile-sheet-content")?.scrollTo({ top: 0, behavior: "smooth" });
-    });
-  }
-
-  function handleResultSegmentSelect(index: number | null, source: "stop" | "segment" = "segment") {
+  function selectSegment(index: number | null) {
+    setFocusedRoutePlace(null);
     setHoveredSegmentIndex(null);
     setSelectedSegmentIndex(index);
-
-    if (index !== null && source === "segment" && window.matchMedia("(max-width: 700px)").matches) {
-      setMobileTab("results");
-      setMobileSheetState("peek");
-      hideListManager();
-      window.requestAnimationFrame(() => {
-        const resultPanel = document.getElementById("mobile-results-panel");
-        resultPanel?.scrollTo({ top: 0, behavior: "smooth" });
-        resultPanel?.querySelector<HTMLElement>(".mobile-sheet-content")?.scrollTo({ top: 0, behavior: "smooth" });
-      });
-    }
+    if (index !== null) setMobileSheetState("peek");
   }
+
+  function handleMapSegmentSelect(index: number) {
+    selectSegment(selectedSegmentIndex === index ? null : index);
+  }
+
   function browseSavedPlaces() {
-    if (window.matchMedia("(max-width: 700px)").matches) {
+    if (window.matchMedia(SHEET_QUERY).matches) {
       setMobileTab("places");
       setMobileSheetState("peek");
       hideListManager();
@@ -1117,37 +1077,41 @@ export function RouteFitPlanner() {
     window.setTimeout(() => document.getElementById("search")?.focus(), 0);
   }
 
+  const busy = isRouteCalculationInProgress || isSharingRoute;
+  const title = isRouteCalculationInProgress ? "동선 계산 중" : showResult ? "추천 동선"
+    : listManagerOpen ? "저장한 장소" : searchQuery ? "검색 결과" : result ? "동선 편집" : "동선 만들기";
+  const expanded = mobileSheetState === "expanded";
+
   return (
-    <>
-    <main className={`app-shell mobile-tab-${mobileTab} mobile-sheet-${mobileSheetState}${mobileSheetDragging ? " mobile-sheet-dragging" : ""}`}>
-      <aside
-        id="mobile-places-panel"
-        className="planner-panel mobile-sheet-panel"
-        {...sheetGestureHandlers}
-      >
-        <div className="mobile-sheet-chrome">
-          <MobileSheetHandle
-            expanded={mobileSheetState !== "collapsed"}
-            onPointerDown={handlePointerHandlers.onPointerDown}
-            onPointerMove={handlePointerHandlers.onPointerMove}
-            onPointerUp={handlePointerHandlers.onPointerUp}
-            onPointerCancel={handlePointerHandlers.onPointerCancel}
-            onStep={stepMobileSheet}
-          />
+    <main className={`rf-planner rf-${mobileSheetState}${mobileSheetDragging ? " rf-moving" : ""}`}>
+      <header className="rf-header">
+        <img src="/icons/logo.png" alt="루트핏 RouteFit" />
+        <nav aria-label="주요 메뉴">
+          <button disabled={busy} aria-pressed={!listManagerOpen} onClick={openEditor}><Route size={18} />동선 만들기</button>
+          <button disabled={busy || isWorkspaceLoading} aria-pressed={listManagerOpen} aria-label="저장한 장소"
+            onClick={listManagerOpen ? openEditor : openListManager}><Bookmark size={18} /><span>저장한 장소</span></button>
+        </nav>
+        <a href="/guide" aria-label="이용 가이드"><CircleHelp size={18} /><span>이용 가이드</span></a>
+        <MemberHeader authConfigured={member.authConfigured} isAdmin={member.isAdmin} onLoginIntroOpen={() => setIsLoginIntroOpen(true)} onSessionChange={loadMember} />
+      </header>
+      <aside id={showResult ? "mobile-results-panel" : listManagerOpen ? "mobile-lists-panel" : "mobile-places-panel"}
+        className="rf-sheet" {...sheetGestureHandlers}>
+        <div className="rf-title">
+          {showResult && <button className="rf-back" onClick={openEditor} disabled={busy} aria-label="동선 편집으로 돌아가기"><ArrowLeft size={20} /></button>}
+          <h1>{title}</h1>
+          {showResult && result && <span>{result.orderedPlaces.length - Number(resultReturnToStart)}곳 · {resultReturnToStart ? "왕복" : "편도"}</span>}
+          <MobileSheetHandle expanded={expanded} {...handlePointerHandlers} onStep={stepMobileSheet} />
+          <ChevronUp className="rf-chevron" size={18} />
         </div>
-        <div className="mobile-sheet-content">
-          <header className="planner-header">
-          <div className="planner-title-row">
-            <div><img className="routefit-logo" src="/icons/logo.png" alt="루트핏 RouteFit" /></div>
-            <MemberHeader authConfigured={member.authConfigured} isAdmin={member.isAdmin} onLoginIntroOpen={() => setIsLoginIntroOpen(true)} onSessionChange={loadMember} />
-          </div>
-          <h1 className="planner-desktop-tagline">여러 장소의 방문 순서와 동선을 한 번에.</h1>
-        </header>
-        <div key={listManagerOpen ? "saved-places" : "visit-places"} className={`planner-content-page${listManagerOpen ? " planner-content-page-lists map-list-manager" : ""}`}>
-        {listManagerOpen ? (
-          isWorkspaceLoading ? (
-            <SavedPlacesPanel lists={[]} activeList={null} places={[]} routePlaces={places} onBack={closeListManager} onSelect={() => undefined} onCreate={() => undefined} onUpdate={() => undefined} onDeleteList={() => undefined} onDeletePlace={() => undefined} onAddToRoute={() => ({ added: false })} onRemoveFromRoute={() => undefined} onBrowsePlaces={browseSavedPlaces} onInputFocus={prepareSearchFocus} isLoading />
-          ) : member.authenticated ? (
+        {isRouteCalculationInProgress ? <CalculationStatus locating={status === "LOCATING_CURRENT_LOCATION"} count={places.length} />
+          : showResult && result ? <RouteSummary
+            result={result} fixedVisitOrders={resultFixedVisitOrders} isRouteStale={!fresh}
+            isAuthenticated={member.authenticated} selectedSegmentIndex={selectedSegmentIndex}
+            onSegmentHover={setHoveredSegmentIndex} onSegmentSelect={selectSegment} onPlaceSelect={mapReady ? focusRoutePlaceOnMap : undefined}
+            onClearResult={clearRouteResult} onShare={() => void shareRoute()} isSharing={isSharingRoute}
+            onEdit={openEditor} onStay={setStayId} departure={departure} onDeparture={setDeparture}
+            onExpand={() => setMobileSheetState("expanded")} />
+          : listManagerOpen ? <div className="rf-scroll rf-saved map-list-manager">
             <SavedPlacesPanel
               lists={member.placeLists}
               activeList={activeList}
@@ -1164,39 +1128,77 @@ export function RouteFitPlanner() {
               onBrowsePlaces={browseSavedPlaces}
               onInputFocus={prepareSearchFocus}
               isPlacesLoading={isPlaceListLoading}
-              onPlaceSelect={focusSavedPlace}
+              onPlaceSelect={mapReady ? focusSavedPlace : undefined}
             />
-          ) : (
-            <div className="mobile-list-auth-gate" role="status">
-              <img src="/icons/sorry.png" alt="" aria-hidden="true" />
-              <strong>장소 리스트는 회원 전용입니다.</strong>
-              <p>로그인하면 장소 리스트를 만들고 관리할 수 있어요.</p>
+          </div> : <>
+            <div className="rf-scroll rf-editor">
+              <LocationSearch
+                key={searchReset}
+                onAdd={addPlace}
+                onSave={member.authenticated ? openSavePlaceDialog : undefined}
+                placeLists={member.placeLists}
+                savedListIdsByProviderId={savedListIdsByProviderId}
+                isSaveDialogOpen={Boolean(saveTarget)}
+                onSearchSubmit={openSearchResults}
+                onSearchFocus={prepareSearchFocus}
+                onSearchClear={() => closeSearchResults({ preserveMobileSheetHeight: true })}
+                onResultsLoaded={refreshQuickSearchMembership}
+                showClearAction={searchQuery !== null} />
+              {searchQuery ? <SearchResultsSheet
+                  query={searchQuery}
+                  currentLocation={searchCurrentLocation}
+                  mapCenter={mapReady ? mapCenter : null}
+                  mapCenterFilter={searchMapCenter}
+                  mapCenterRequestId={searchMapCenterRequest}
+                  isCurrentLocationLocating={searchCurrentLocationLocating}
+                  isPlaceAdded={isSearchResultAdded}
+                  onAdd={addSearchResultToRoute}
+                  onRemove={removeSearchResultFromRoute}
+                  onSave={member.authenticated ? openSavePlaceDialog : undefined}
+                  placeLists={member.placeLists}
+                  savedListIdsByProviderId={savedListIdsByProviderId}
+                  onResultsChange={setSearchMapResults}
+                  onLoadingChange={setSearchResultsLoading}
+                  onResultFocus={mapReady ? focusSearchResult : undefined}
+                  onSearchContextChange={() => { setFocusedSearchResult(null); setSearchMapResults([]); setHasVisibleSearchResult(true); setSearchResultsLoading(true); setSearchResultsFocusRequest((current) => current + 1); }}
+                  onSortChange={handleSearchSortChange}
+                  onRequestCurrentLocation={requestSearchCurrentLocation} /> :
+                <PlaceList
+                  mapReady={mapReady}
+                  places={places}
+                  returnToStart={returnToStart}
+                  fixedVisitOrders={fixedVisitOrders}
+                  onFixedVisitOrderChange={toggleFixedVisitOrder}
+                  onReturnChange={setReturn}
+                  onReset={resetPlanner}
+                  onRemove={removePlace}
+                  onReorder={reorderPlace}
+                  onStay={setStayId}
+                  onSavePlace={member.authenticated ? openSavePlaceDialog : undefined}
+                  placeLists={member.placeLists}
+                  savedListIdsByProviderId={savedListIdsByProviderId}
+                  currentLocationActive={currentLocationActive}
+                  currentLocationLocating={currentLocationLocating}
+                  onCurrentLocationToggle={toggleCurrentLocation}
+                  isLoading={isWorkspaceLoading} />}
             </div>
-          )
-        ) : <>
-        <LocationSearch onAdd={addPlace} onSave={member.authenticated ? openSavePlaceDialog : undefined} placeLists={member.placeLists} savedListIdsByProviderId={savedListIdsByProviderId} isSaveDialogOpen={Boolean(saveTarget)} onSearchSubmit={openSearchResults} onSearchFocus={prepareSearchFocus} onSavedPlacesOpen={handleSavedPlacesOpen} onSearchClear={() => closeSearchResults({ preserveMobileSheetHeight: true })} onResultsLoaded={refreshQuickSearchMembership} showClearAction={searchQuery !== null} mobileAction={<button type="button" className="mobile-search-calculate" onClick={optimize} disabled={places.length < 2 || currentLocationLocating || isRouteCalculationInProgress} aria-label="동선 계산">동선 계산</button>} />
-        {searchQuery ? <SearchResultsSheet query={searchQuery} currentLocation={searchCurrentLocation} mapCenter={mapCenter} mapCenterFilter={searchMapCenter} mapCenterRequestId={searchMapCenterRequest} isCurrentLocationLocating={searchCurrentLocationLocating} isPlaceAdded={isSearchResultAdded} onAdd={addSearchResultToRoute} onRemove={removeSearchResultFromRoute} onSave={member.authenticated ? openSavePlaceDialog : undefined} placeLists={member.placeLists} savedListIdsByProviderId={savedListIdsByProviderId} onResultsChange={setSearchMapResults} onLoadingChange={setSearchResultsLoading} onResultFocus={focusSearchResult} onSearchContextChange={() => { setFocusedSearchResult(null); setSearchMapResults([]); setHasVisibleSearchResult(true); setSearchResultsLoading(true); setSearchResultsFocusRequest((current) => current + 1); }} onSortChange={handleSearchSortChange} onRequestCurrentLocation={requestSearchCurrentLocation} /> : <>
-        <PlaceList places={places} returnToStart={returnToStart} fixedVisitOrders={fixedVisitOrders} onFixedVisitOrderChange={toggleFixedVisitOrder} onReturnChange={setReturn} onReset={resetPlanner} onRemove={removePlace} onReorder={reorderPlace} onStayDurationChange={setStayDuration} onSavePlace={member.authenticated ? openSavePlaceDialog : undefined} placeLists={member.placeLists} savedListIdsByProviderId={savedListIdsByProviderId} currentLocationActive={currentLocationActive} currentLocationLocating={currentLocationLocating} onCurrentLocationToggle={toggleCurrentLocation} onSavedPlacesOpen={member.authenticated ? openListManager : undefined} onMobileInputFocus={prepareSheetInputFocus} mobileSheetExpanded={mobileSheetState === "expanded"} isLoading={isWorkspaceLoading} />
-          <div className="planner-footer">
-            <div className="route-primary-group">
-              <div className="route-calculate-control optimize-action">
-                <button className="primary route-calculate-action" onClick={optimize} disabled={places.length < 2 || currentLocationLocating || isRouteCalculationInProgress} aria-label="동선 계산" title="동선 계산">동선 계산</button>
-              </div>
+            <div className="rf-actions">
+              {searchQuery ? <button className="rf-primary" onClick={openEditor}>방문 장소 {places.length}곳 보기</button> : <>
+                {result && <button onClick={openResult}>{fresh ? "결과 보기" : "이전 결과"}</button>}
+                <button className="rf-primary" onClick={optimize} disabled={places.length < 2 || currentLocationLocating || isWorkspaceLoading}>
+                  <Waypoints size={19} />{result ? "동선 다시 계산" : "동선 계산"}
+                </button>
+              </>}
             </div>
-          </div>
-        </>}
-        </>}
-        </div>
-        </div>
+          </>}
       </aside>
-      <section id="mobile-map-focus" className="map-panel" tabIndex={-1}>
-        <div className="mobile-member-overlay">
-          <MemberHeader authConfigured={member.authConfigured} isAdmin={member.isAdmin} onLoginIntroOpen={() => setIsLoginIntroOpen(true)} onSessionChange={loadMember} />
-        </div>
+      <section id="mobile-map-focus" className="rf-map" tabIndex={-1} inert={busy}>
         <MapView
+          onReadyChange={setMapReady}
           places={mapPlaces}
-          segments={listManagerOpen && activeList ? [] : result?.segments ?? []}
-          returnToStart={result ? resultReturnToStart : returnToStart}
+          segments={showResult && result ? result.segments : NO_SEGMENTS}
+          onEditStay={showResult && fresh && !isSharingRoute ? setStayId : undefined}
+          returnToStart={showResult && result ? resultReturnToStart : returnToStart}
           highlightedSegmentIndex={hoveredSegmentIndex ?? selectedSegmentIndex}
           focusedSegmentIndex={selectedSegmentIndex}
           onSegmentSelect={handleMapSegmentSelect}
@@ -1212,7 +1214,6 @@ export function RouteFitPlanner() {
           isListPlaceAdded={isListPlaceAddedToRoute}
           focusedPlace={focusedMapPlace}
           focusedPlaceRequestId={focusedMapPlaceRequest}
-          focusedPlaceSheetId={focusedMapSheetId}
           fitRouteRequestId={fitRouteRequest}
           searchResults={showSearchResultMarkers ? searchMapResults : undefined}
           temporaryCurrentLocation={showSearchResultMarkers && searchResultSort === "current-distance" ? searchCurrentLocation : null}
@@ -1227,45 +1228,30 @@ export function RouteFitPlanner() {
           focusedSearchResult={focusedSearchResult}
           focusedSearchResultRequestId={focusedSearchResultRequest}
         />
-
+        {places.length > 1 && !listManagerOpen && !searchQuery && mapReady &&
+          <button className="rf-fit" aria-label="전체 동선 보기" onClick={() => {
+            setMobileSheetState("peek");
+            setSelectedSegmentIndex(null);
+            setFocusedRoutePlace(null);
+            setFitRouteRequest(current => current + 1);
+          }}><LocateFixed size={20} /></button>}
       </section>
-      <nav className="mobile-bottom-nav" aria-label="모바일 주요 메뉴" role="tablist">
-        <label className={`mobile-navigation-tab${isMobileNavigationTabActive("places") && mobileSheetState !== "expanded" ? " is-sheet-toggle-up" : ""}`} role="tab" tabIndex={0} aria-label={getMobileNavigationActionLabel("places", "방문 장소")} aria-selected={mobileTab === "places" && !listManagerOpen} aria-controls="mobile-places-panel" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleMobileTabSelect("places"); } }}>
-          <input className="ios-navigation-haptic-switch" type="checkbox" tabIndex={-1} aria-hidden="true" ref={(node) => node?.setAttribute("switch", "")} onChange={(event) => { triggerMobileNavigationHaptic(); event.currentTarget.checked = false; handleMobileTabSelect("places"); }} />
-          {getMobileNavigationIcon("places")}<span>방문 장소</span>
-        </label>
-        <label className={`mobile-navigation-tab${isMobileNavigationTabActive("lists") && mobileSheetState !== "expanded" ? " is-sheet-toggle-up" : ""}`} role="tab" tabIndex={0} aria-label={getMobileNavigationActionLabel("lists", "장소 리스트")} aria-selected={mobileTab === "places" && listManagerOpen} aria-controls="mobile-places-panel" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleMobileTabSelect("lists"); } }}>
-          <input className="ios-navigation-haptic-switch" type="checkbox" tabIndex={-1} aria-hidden="true" ref={(node) => node?.setAttribute("switch", "")} onChange={(event) => { triggerMobileNavigationHaptic(); event.currentTarget.checked = false; handleMobileTabSelect("lists"); }} />
-          {getMobileNavigationIcon("lists")}<span>장소 리스트</span>
-        </label>
-        <label className={`mobile-navigation-tab${result ? " has-route-result" : ""}${isMobileNavigationTabActive("results") && mobileSheetState !== "expanded" ? " is-sheet-toggle-up" : ""}`} role="tab" tabIndex={0} aria-label={getMobileNavigationActionLabel("results", "계산 결과")} aria-selected={mobileTab === "results"} aria-controls="mobile-results-panel" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleMobileTabSelect("results"); } }}>
-          <input className="ios-navigation-haptic-switch" type="checkbox" tabIndex={-1} aria-hidden="true" ref={(node) => node?.setAttribute("switch", "")} onChange={(event) => { triggerMobileNavigationHaptic(); event.currentTarget.checked = false; handleMobileTabSelect("results"); }} />
-          {getMobileNavigationIcon("results")}<span>계산 결과</span>
-        </label>
-      </nav>
-      <aside
-        id="mobile-results-panel"
-        className="result-panel mobile-sheet-panel"
-        {...sheetGestureHandlers}
-      >
-        <div className="mobile-sheet-chrome">
-          <MobileSheetHandle
-            expanded={mobileSheetState !== "collapsed"}
-            onPointerDown={handlePointerHandlers.onPointerDown}
-            onPointerMove={handlePointerHandlers.onPointerMove}
-            onPointerUp={handlePointerHandlers.onPointerUp}
-            onPointerCancel={handlePointerHandlers.onPointerCancel}
-            onStep={stepMobileSheet}
-          />
-        </div>
-        <div className="mobile-sheet-content">
-            <RouteSummary result={result} placeCount={places.length} fixedVisitOrders={result ? resultFixedVisitOrders : fixedVisitOrders} isCalculating={isRouteCalculationInProgress} isLocatingCurrentLocation={status === "LOCATING_CURRENT_LOCATION"} isRouteStale={routeNeedsRecalculation} isAuthenticated={member.authenticated} selectedSegmentIndex={selectedSegmentIndex} onSegmentHover={setHoveredSegmentIndex} onSegmentSelect={handleResultSegmentSelect} onPlaceSelect={focusRoutePlaceOnMap} onClearResult={clearRouteResult} onShare={() => void shareRoute()} isSharing={isSharingRoute} onResultTabOpen={() => { if (window.matchMedia("(max-width: 700px)").matches) setMobileSheetState("expanded"); }} />
-        </div>
-      </aside>
+      {stayPlace && <StayDialog key={stayPlace.id} place={stayPlace}
+        arrival={fresh && result ? routeSchedule(result, departure).end : undefined}
+        onApply={applyStay} onClose={() => setStayId(null)} />}
       <SavePlaceDialog place={saveTarget} lists={member.placeLists} initialSelectedListIds={savedListIdsForSaveTarget} onSave={(selectedListIds, initiallySelectedListIds) => void savePlace(selectedListIds, initiallySelectedListIds)} onClose={() => setSaveTarget(null)} />
       <LoginIntroDialog open={isLoginIntroOpen} onClose={() => setIsLoginIntroOpen(false)} />
-      {shareDialogUrl && <div className="route-share-dialog-backdrop" role="presentation"><section className="route-share-dialog" role="dialog" aria-modal="true" aria-label="공유 링크 복사"><strong>공유 링크를 복사했습니다.</strong><p>아래 링크를 다시 복사할 수 있어요.</p><input value={shareDialogUrl} readOnly onFocus={(event) => event.currentTarget.select()} aria-label="공유 링크" /><div><button type="button" onClick={() => void copySharedRouteLink(shareDialogUrl)}>링크 다시 복사</button><button type="button" onClick={() => setShareDialogUrl(null)}>닫기</button></div></section></div>}
+      {shareDialogUrl && <dialog className="rf-dialog" ref={shareDialogRef} aria-label="공유 링크 복사" onCancel={() => setShareDialogUrl(null)}>
+        <form onSubmit={event => { event.preventDefault(); void copySharedRouteLink(shareDialogUrl); }}>
+          <h2>공유 링크가 준비됐어요</h2>
+          <p>자동 복사가 되지 않아 직접 복사해 주세요.</p>
+          <input autoFocus value={shareDialogUrl} readOnly onFocus={event => event.currentTarget.select()} aria-label="공유 링크" />
+          <div className="rf-actions">
+            <button type="button" onClick={() => setShareDialogUrl(null)}>닫기</button>
+            <button className="rf-primary">다시 복사</button>
+          </div>
+        </form>
+      </dialog>}
     </main>
-    </>
   );
 }

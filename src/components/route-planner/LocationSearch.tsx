@@ -1,6 +1,8 @@
 "use client";
 
-import { List, ListPlus, Search, X } from "lucide-react";
+import { SHEET_QUERY } from "@/lib/mobile-sheet";
+
+import { List, ListPlus, LoaderCircle, Search, X } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { notify } from "@/lib/notify";
 import type { PlaceSearchResponse, PlaceSearchResult } from "@/features/place-search/types";
@@ -93,6 +95,8 @@ export function LocationSearch({ onAdd, onSave, placeLists, savedListIdsByProvid
     if (keyword.length < 2) return;
     rememberSearch(keyword);
     setExpanded(false);
+    abortRef.current?.abort();
+    setLoading(false);
     // A mobile results view uses the compact sheet, so keep the software keyboard
     // from covering it after the search form submits.
     if (isMobile) searchRootRef.current?.querySelector<HTMLInputElement>("#search")?.blur();
@@ -101,11 +105,15 @@ export function LocationSearch({ onAdd, onSave, placeLists, savedListIdsByProvid
 
   function choose(place: PlaceSearchResult) {
     const outcome = onAdd(place);
-    if (outcome.added) setExpanded(false);
+    if (outcome.added) {
+      rememberSearch(query);
+      clearSearch();
+      searchRootRef.current?.querySelector<HTMLInputElement>("#search")?.blur();
+    }
   }
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 700px)");
+    const mediaQuery = window.matchMedia(SHEET_QUERY);
     const syncMobileState = () => setIsMobile(mediaQuery.matches);
     syncMobileState();
     mediaQuery.addEventListener("change", syncMobileState);
@@ -138,6 +146,7 @@ export function LocationSearch({ onAdd, onSave, placeLists, savedListIdsByProvid
     const controller = new AbortController();
     abortRef.current = controller;
     const timer = window.setTimeout(async () => {
+      if (controller.signal.aborted) return;
       setLoading(true);
       try {
         const response = await fetch(`/api/places/search?query=${encodeURIComponent(term)}&page=1&size=5&sort=accuracy`, { signal: controller.signal });
@@ -184,9 +193,9 @@ export function LocationSearch({ onAdd, onSave, placeLists, savedListIdsByProvid
     <label className="sr-only" htmlFor="search">장소 또는 주소 검색</label>
     <div className="search-control">
       <div className={`search-input-row ${feedback !== "idle" ? `search-feedback ${feedback}` : ""}`}>
-        <input id="search" value={query} onFocus={() => { setExpanded(true); onSearchFocus?.(); }} onBlur={() => { if (!query.trim()) clearSearch(); }} onChange={(event) => { setQuery(event.target.value); setExpanded(true); }} placeholder="장소, 주소 검색" autoComplete="off" aria-expanded={isShowingQuickResults || isShowingRecentSearches} aria-controls={isShowingRecentSearches ? "recent-search-keywords" : "place-search-results"} />
+        <input id="search" value={query} onFocus={() => { setExpanded(true); onSearchFocus?.(); }} onBlur={() => { if (!query.trim()) clearSearch(); }} onChange={(event) => { setResults([]); setQuery(event.target.value); setExpanded(true); }} placeholder="장소, 주소 검색" autoComplete="off" aria-expanded={isShowingQuickResults || isShowingRecentSearches} aria-controls={isShowingRecentSearches ? "recent-search-keywords" : "place-search-results"} />
         {(query || showClearAction) && <button className="search-clear" type="button" aria-label="검색 결과 닫기" onClick={clearSearch}><X size={16} /></button>}
-        <button className="search-submit" type="submit" aria-label="전체 검색 결과 보기" disabled={query.trim().length < 2 || loading}><Search size={18} /></button>
+        <button className="search-submit" type="submit" aria-label="전체 검색 결과 보기" disabled={query.trim().length < 2} aria-busy={loading}>{loading ? <LoaderCircle className="rf-spin" size={20} /> : <Search size={20} />}</button>
       </div>
       {isShowingQuickResults && <ul id="place-search-results" className="search-results" role="listbox">
         {results.map((place, index) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { SHEET_QUERY } from "@/lib/mobile-sheet";
+
 import { List, ListPlus, LoaderCircle, MapPin, MapPinPlus, MapPinX, Search, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PlaceSearchResponse, PlaceSearchResult } from "@/features/place-search/types";
@@ -157,7 +159,7 @@ export function SearchResultsSheet({ query, currentLocation, mapCenter, mapCente
     const observer = new IntersectionObserver((entries) => {
       if (!entries[0]?.isIntersecting || isEnd || isLoadingMore || isInitialLoading) return;
       void fetchPage(nextPageRef.current, false);
-    }, { root: window.matchMedia("(max-width: 700px)").matches ? null : scrollRef.current, rootMargin: "180px 0px" });
+    }, { root: window.matchMedia(SHEET_QUERY).matches ? null : scrollRef.current, rootMargin: "180px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [basis, fetchPage, isEnd, isInitialLoading, isLoadingMore, query, results.length, sort]);
@@ -179,7 +181,7 @@ export function SearchResultsSheet({ query, currentLocation, mapCenter, mapCente
   return <section className="search-results-sheet" aria-label="전체 검색 결과">
     <div className="search-results-sort" aria-label="검색 결과 정렬">
       <SlidersHorizontal size={16} aria-hidden="true" />
-      {SORT_OPTIONS.map((option) => <button key={option.value} type="button" className={sort === option.value ? "selected" : ""} onClick={() => selectSort(option.value)}>{option.label}</button>)}
+      {SORT_OPTIONS.map((option) => <button key={option.value} type="button" className={sort === option.value ? "selected" : ""} disabled={option.value === "map-center-distance" && !mapCenter || option.value === "current-distance" && isCurrentLocationLocating} aria-pressed={sort === option.value} onClick={() => selectSort(option.value)}>{option.label}</button>)}
     </div>
     <div className="search-results-sheet-list" ref={scrollRef}>
       {isInitialLoading && <div className="search-results-state"><LoaderCircle className="spin" size={24} /><p>검색 결과를 불러오는 중입니다.</p></div>}
@@ -193,7 +195,7 @@ export function SearchResultsSheet({ query, currentLocation, mapCenter, mapCente
           ? placeLists.find((list) => savedListIds.includes(list.id))
           : undefined;
         return <article className="search-results-sheet-item" key={resultKey(place)} role={onResultFocus ? "button" : undefined} tabIndex={onResultFocus ? 0 : undefined} onClick={() => onResultFocus?.(place)} onKeyDown={(event) => {
-          if (onResultFocus && (event.key === "Enter" || event.key === " ")) {
+          if (event.target === event.currentTarget && onResultFocus && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
             onResultFocus(place);
           }

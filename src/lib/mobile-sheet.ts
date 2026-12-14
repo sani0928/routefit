@@ -1,9 +1,11 @@
+export const SHEET_QUERY = "(max-width: 900px)";
 export type MobileSheetState = "collapsed" | "peek" | "expanded";
 
 export const COLLAPSED_SHEET_HEIGHT = 44;
 
-export function getMobileSheetStageHeights(layoutViewportHeight: number, navigationHeight: number): Record<MobileSheetState, number> {
-  const peek = Math.min(layoutViewportHeight * 0.48, 430);
+export function getMobileSheetStageHeights(layoutViewportHeight: number, navigationHeight: number, width = 0): Record<MobileSheetState, number> {
+  const compact = width >= 540 && width <= 900 && layoutViewportHeight <= 480;
+  const peek = compact ? 154 : Math.min(layoutViewportHeight * 0.48, 430);
   const expandedMapPeek = Math.min(96, Math.max(72, layoutViewportHeight * 0.1));
 
   return {
